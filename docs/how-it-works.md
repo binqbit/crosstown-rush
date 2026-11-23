@@ -1,0 +1,23 @@
+# How It Works
+
+## 1. Open the official map
+
+Each day, the community sees the same layout, packages, and traffic-light schedule. The map shows which roads you can take, what each trip costs, and where regular and partial-value deliveries are accepted. A short practice map introduces pickup, delivery, and the game clock without affecting the daily leaderboard.
+
+## 2. Load, drive, and deliver
+
+Start with a package already in the van. At each stop, choose a road or an available loading action. Pick up a package only if you have space. Pass one by if keeping that slot free enables a better route. A signal controls when you may leave an intersection, so check when each action puts you there.
+
+Delivery earns points and frees a cargo slot. If a planned green window closes before you arrive, a marked recovery drop may accept packages for less than their full value. Taking it is a way to keep the shift productive, not a reset or a penalty on points you already earned.
+
+## 3. Finish and compare your run
+
+The result shows the points earned and which deliveries succeeded. The official leaderboard compares eligible runs under the same map rules. The in-game clock is a planning resource, not a measure of how quickly a person reads or taps. You can try a different route and review where the first one lost an opportunity.
+
+## 4. Return when the day closes
+
+A closed official map stays available in the archive with its final standings. Practice on that map does not add entries to the closed leaderboard. A new daily opens as a separate challenge.
+
+## 5. Play a winner's remix
+
+After the official ranking is finalized, an eligible top player can choose to propose a bounded change to that same map. A candidate must pass playability checks before it becomes a separate, optional bonus challenge. Players can compare what changed while the original map and ranking remain intact.

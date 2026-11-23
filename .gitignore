@@ -1,0 +1,6 @@
+/private-docs/
+/.agent-workspace/
+.env
+.env.*
+!.env.example
+.DS_Store
