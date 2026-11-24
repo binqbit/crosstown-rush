@@ -6,7 +6,9 @@ Each day, the community sees the same layout, packages, and traffic-light schedu
 
 ## 2. Load, drive, and deliver
 
-Start with a package already in the van. At each stop, choose a road or an available loading action. Pick up a package only if you have space. Pass one by if keeping that slot free enables a better route. A signal controls when you may leave an intersection, so check when each action puts you there.
+Start with a package already in the van. To move, choose a nearby stop by name in **Where next?** or tap its highlighted sign on the map. Each choice shows how many ticks the trip takes. To spend one tick at your current stop, choose **Stay here** or tap your parked van. This can let you catch a green light.
+
+At a pickup, choose whether to load the package or leave the slot free for another job. Loading and unloading each take one tick.
 
 Delivery earns points and frees a cargo slot. If a planned green window closes before you arrive, a marked recovery drop may accept packages for less than their full value. Taking it is a way to keep the shift productive, not a reset or a penalty on points you already earned.
 

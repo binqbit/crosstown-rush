@@ -109,13 +109,13 @@ function makeRanked(data,log=[]) {
 const controls = '[data-action], [data-map-action]'
 let lastPointerAction = null
 
-function rememberFocus() {
+function rememberFocus(state=run?.state) {
   const el=document.activeElement
   if(!content.contains(el) || !el.matches(':focus-visible'))return null
   if(el.dataset.do)return {command:el.dataset.do}
   if(!el.matches(controls) || !run)return null
   const kind=el.hasAttribute('data-map-action')?'data-map-action':'data-action'
-  const action=legalActions(run.board,run.state)[Number(el.getAttribute(kind))]
+  const action=legalActions(run.board,state)[Number(el.getAttribute(kind))]
   return action?{kind,action}:null
 }
 
@@ -282,7 +282,8 @@ async function takeAction(action,focus) {
     clearTimeout(syncTimer)
     if(token===revision){
       busy=false;content.removeAttribute('aria-busy')
-      if(run)drawShift({focus:document.activeElement===initialFocus?focus:rememberFocus(),feedback})
+      if(feedback?.action[0]==='move' && lastPointerAction?.mapMove)lastPointerAction.time=performance.now()
+      if(run)drawShift({focus:document.activeElement===initialFocus?focus:rememberFocus(prev),feedback})
     }
   }
 }
@@ -322,11 +323,15 @@ function handle(el,event){
     if(!action)return
     if(event.type==='click' && event.detail>0){
       const signature=JSON.stringify(action)
-      const {clientX:x,clientY:y,timeStamp:time}=event
+      const {clientX:x,clientY:y}=event
+      const time=performance.now()
       const last=lastPointerAction
-      if(event.detail>1 && last && time-last.time<500 && Math.hypot(x-last.x,y-last.y)<7 && last.signature!==signature)return
-      lastPointerAction={x,y,time,signature}
-    }
+      // After arrival the same marker can now spend a tick staying here.
+      // A touch double-tap can send two independent clicks across the redraw.
+      if(last && time-last.time<450 && Math.hypot(x-last.x,y-last.y)<16 &&
+          last.signature!==signature && (last.mapMove || event.detail>1))return
+      lastPointerAction={x,y,time,signature,mapMove:el.hasAttribute('data-map-action') && action[0]==='move'}
+    }else{lastPointerAction=null}
     if(action[0]==='finish'){confirm=true;drawShift({focus:{command:'cancel-finish'}});return}
     void takeAction(action,focus)
   }
@@ -339,11 +344,11 @@ content.addEventListener('keydown',event=>{
   if(event.target.hasAttribute('data-map-action')){event.preventDefault();handle(event.target,event)}
 })
 
-// Link the street to its matching command, including when navigating by keyboard.
+// Pointing at a place shows its route. Only a place or turn choice can spend ticks.
 function preview(el) {
   const index=el?.dataset?.mapAction??el?.dataset?.action
-  for(const option of content.querySelectorAll(controls)){
-    const matches=index!==undefined && (option.dataset.mapAction??option.dataset.action)===index
+  for(const option of content.querySelectorAll(controls+', [data-preview-action]')){
+    const matches=index!==undefined && (option.dataset.mapAction??option.dataset.action??option.dataset.previewAction)===index
     option.classList.toggle('is-preview',matches)
   }
 }

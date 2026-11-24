@@ -36,7 +36,7 @@ try {
     }
   }
   browser=await chromium.launch({executablePath,headless:true});
-  const context=await browser.newContext({viewport:{width:1230,height:850},reducedMotion:'reduce'});
+  const context=await browser.newContext({viewport:{width:1230,height:850},hasTouch:true,reducedMotion:'reduce'});
   const page=await context.newPage();
   page.setDefaultTimeout(8000);
   const errors=[];
@@ -54,6 +54,11 @@ try {
   }
   async function noOverflow(){
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'No horizontal page overflow');
+  }
+  async function center(locator){
+    await locator.scrollIntoViewIfNeeded();
+    const {x,y,width,height}=await locator.boundingBox();
+    return [x+width/2,y+height/2];
   }
   async function drive(board,state,actions) {
     for(const action of actions){
@@ -78,17 +83,44 @@ try {
   await page.getByRole('link',{name:'Learn to play'}).click();
   await page.getByRole('heading',{name:'Tutorial',exact:true}).waitFor();
   const short=[['move','Market'],['pick','B'],['move','Exchange'],['drop','A'],['move','Library'],['drop','B'],['finish']];
+  const city=page.locator('.world-board:visible');
+  const places=page.getByRole('group',{name:'Where next?'});
+  const marketCard=places.getByRole('button',{name:/Market/});
+  const stayCard=places.getByRole('button',{name:/Stay here/i});
   for(const width of [280,320,390,768,1230]){
     await page.setViewportSize({width,height:844});
     await noOverflow();
-    const city=page.locator('.world-board:visible');
     assert.equal(await city.count(),1);
-    const market=city.getByRole('button',{name:/Drive to Market/});
-    const bounds=await market.boundingBox();
-    assert.ok(bounds && bounds.y>=0 && bounds.y+bounds.height<844,'First destination is on screen');
+    for(const choice of [marketCard,stayCard]){
+      const bounds=await choice.boundingBox();
+      assert.ok(bounds && bounds.y>=0 && bounds.y+bounds.height<=844,'Named destination and Stay here are on screen at '+width+'px');
+      assert.ok(bounds.height>=44 && bounds.width>=44,'Turn choices fit a fingertip');
+      if(width<=390)assert.ok(bounds.y+bounds.height<=(await city.boundingBox()).y,'Mobile turn choices appear before the map');
+    }
   }
+  assert.match(await marketCard.innerText(),/5 ticks/i);
+  assert.match(await marketCard.innerText(),/Pickup B/i);
+  assert.match(await stayCard.innerText(),/1 tick/i);
+  const cargo=await page.locator('.trip-slots').innerText();
+  const ticksLeft=page.locator('[data-ticks-left]');
+  const toll=await center(city.locator('.world-road.is-open .world-tag > rect').first());
+  assert.ok(await page.evaluate(([x,y])=>Boolean(document.elementFromPoint(x,y)?.closest('.world-tag')),toll));
+  await page.mouse.click(...toll);
+  assert.equal(await ticksLeft.getAttribute('data-ticks-left'),String(tutorial.H),'Touching a road cost spends no ticks');
+  assert.equal(await city.locator('.world-road[data-map-action], .world-road [data-map-action]').count(),0);
+  assert.equal(await city.getByRole('button',{name:/Library/}).count(),0,'A distant stop cannot spend a turn');
+
+  await city.getByRole('button',{name:/Stay.*Depot/i}).waitFor();
+  await page.touchscreen.tap(...await center(city.locator('.world-courier')));
+  assert.equal(await ticksLeft.getAttribute('data-ticks-left'),String(tutorial.H-1),'Tapping the parked van spends one tick');
+  await stayCard.press('Space');
+  assert.equal(await ticksLeft.getAttribute('data-ticks-left'),String(tutorial.H-2),'Stay spends exactly one further tick');
+  assert.equal(await page.locator('.trip-stop h2').innerText(),tutorial.start);
+  assert.equal(await page.locator('[data-score]').getAttribute('data-score'),'0');
+  assert.equal(await page.locator('.trip-slots').innerText(),cargo);
+  const waited=applyAction(tutorial,applyAction(tutorial,initialState(tutorial),['wait']),['wait']);
   await page.emulateMedia({reducedMotion:'no-preference'});
-  const market=page.locator('.world-board:visible').getByRole('button',{name:/Drive to Market/});
+  const market=city.getByRole('button',{name:/Market.*5 ticks/i});
   await market.focus();
   assert.equal(await page.locator('.is-move.is-preview').count(),1);
   await market.press('Enter');
@@ -109,7 +141,7 @@ try {
   });
   assert.ok(traveled.start>1 && traveled.end>1 && traveled.parked<.5,'Van travels along the selected road and parks at the marked stop');
   assert.ok(await page.evaluate(()=>document.activeElement.matches('.world-stop[data-map-action]')),'Keyboard stays on available stops');
-  const firstMove=applyAction(tutorial,initialState(tutorial),short[0]);
+  const firstMove=applyAction(tutorial,waited,short[0]);
   await page.setViewportSize(portrait);
   const loadBounds=await page.locator('.trip-action.is-pick').boundingBox();
   const mapBounds=await page.locator('.world-board:visible').boundingBox();
@@ -118,11 +150,27 @@ try {
   await page.emulateMedia({reducedMotion:'reduce'});
   const firstPickup=await drive(tutorial,firstMove,[short[1]]);
   assert.equal(await page.locator('.world-effect').count(),0);
-  const exchange=page.locator('.world-board:visible').getByRole('button',{name:/Drive to Exchange/});
-  await exchange.click();
+  // At this width the junction keeps its screen position between the two taps.
+  await page.setViewportSize({width:1230,height:850});
+  const exchange=city.getByRole('button',{name:/Exchange.*9 ticks/i});
+  const junction=await center(exchange.locator('.world-junction'));
+  await page.touchscreen.tap(...junction);
+  await page.touchscreen.tap(...junction);
   assert.equal(await page.locator('.world-courier animateMotion').count(),0);
   assert.equal(await page.locator('.trip-stop h2').innerText(),'Exchange');
-  await drive(tutorial,applyAction(tutorial,firstPickup,short[2]),short.slice(3));
+  const atExchange=applyAction(tutorial,firstPickup,short[2]);
+  assert.equal(await ticksLeft.getAttribute('data-ticks-left'),String(tutorial.H-atExchange.t),'Second tap on arrival does not spend a stay');
+  assert.equal(await places.locator('button.is-move').count(),2);
+  const libraryCard=places.getByRole('button',{name:/Library/});
+  assert.match(await libraryCard.innerText(),/13 ticks/i);
+  assert.match(await libraryCard.innerText(),/Deliver B.*100 pts/i);
+  assert.match(await places.getByRole('button',{name:/Bridge/}).innerText(),/8 ticks/i);
+  const unloaded=await drive(tutorial,atExchange,[short[3]]);
+  await libraryCard.click();
+  assert.equal(await page.locator('.trip-stop h2').innerText(),'Library');
+  await drive(tutorial,applyAction(tutorial,unloaded,short[4]),short.slice(5));
+  await page.locator('#route-review summary').click();
+  assert.equal(await city.getByRole('button').count(),0,'Completed map is view-only');
   assert.equal((await (await context.request.get(origin+'/api/today')).json()).attempt,null);
 
   await page.locator('.receipt a[href="#daily"]').click();
@@ -163,6 +211,7 @@ try {
   await drive(board,state,[['finish']]);
   const official=score(board,state);
   await page.getByRole('link',{name:'Try another route'}).click();
+  await page.getByRole('heading',{name:'Practice shift',exact:true}).waitFor();
   await drive(board,initialState(board),witness.route);
   assert.ok(witness.optimum>official);
   const standings=await (await context.request.get(origin+'/api/days/'+day+'/standings')).json();
@@ -187,8 +236,9 @@ try {
   await page.goto(origin+'/#standings/'+day);
   await page.getByText('Place 1 · '+official+' points').waitFor();
   await shot('standings-mobile'); await noOverflow();
+
   assert.deepEqual(errors,[]);
-  console.log('Browser passed. Tutorial 200, ranked '+official+', practice '+witness.optimum+', delayed confirmation, keyboard driving, van movement, reduced motion, 280–1230px layouts, reload, archive and published remix.');
+  console.log('Browser passed. Tutorial 200, ranked '+official+', practice '+witness.optimum+', touch and keyboard, 280–1230px layouts, confirmed move after reload, archive and published remix.');
 } finally {
   await browser?.close();
   await new Promise(resolve=>server.close(resolve));

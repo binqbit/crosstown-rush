@@ -93,7 +93,7 @@ function markerPositions(roads,points,width,height,names) {
       [0,45],[0,-48],[w/3,45],[-w/3,45],[w/3,-48],[-w/3,-48]
     ]
     const best=candidates.map(([dx,dy],i)=>{
-      const rect=box(x+dx,y+dy,w+4,24)
+      const rect=box(x+dx,y+dy,w+4,34)
       const outside=rect.w*rect.h-overlap(rect,boundary)
       const clashes=stops.concat(tags).reduce((sum,b)=>sum+overlap(rect,b),0)
       const signs=occupied.reduce((sum,b)=>sum+overlap(rect,b),0)
@@ -121,19 +121,12 @@ function stopJobs(board,state,node) {
 }
 
 const signWidth=(node,badges)=>Math.ceil(node.length*7+11+badges*14)
+const staySignWidth=57
+const ticks=n=>n+' '+(n===1?'tick':'ticks')
 
 function stopName(board,state,node) {
   const jobs=stopJobs(board,state,node)
   return {node,jobs,w:signWidth(node,jobs.length)}
-}
-
-// Only the middle of a road gets a wider touch target. Routes sharing a
-// junction keep their own approach; every painted road and sign sits above it.
-function roadHit(road,index) {
-  const [start,middle,end]=[.24,.55,.86].map(t=>road.sample(t))
-  const cx=2*middle[0]-(start[0]+end[0])/2
-  const cy=2*middle[1]-(start[1]+end[1])/2
-  return `<path class="world-touch-road" data-map-action="${index}" d="M${start} Q${cx} ${cy} ${end}" aria-hidden="true"/>`
 }
 
 function roadPaint(road) {
@@ -149,16 +142,20 @@ function roadTag(road,tick) {
   return `<g class="world-tag" transform="translate(${tag.x} ${tag.y})"><rect x="${-tag.w/2}" y="-8" width="${tag.w}" height="16" rx="6"/>${lamp}<text x="${signal?0:-4}" y="4">${edge.cost}</text><path class="world-arrow" transform="translate(${tag.w/2-6} 0) rotate(${angle})" d="m-1.8-3.1 3.6 3.1-3.6 3.1"/></g>`
 }
 
-function stopMark(named,label,point,here,move,busy) {
-  const {node,w,jobs}=named, [x,y]=point, {dx,dy}=label
+function stopMark(named,label,point,here,choice,busy) {
+  const {node,jobs}=named, [x,y]=point, {dx,dy}=label
+  const w=here && choice?Math.max(staySignWidth,named.w):named.w
+  const move=choice && !here
   const jobDesc=jobs.map(([kind,ids])=>`${kind} ${ids.join(', ')}`).join(', ')
-  const info=esc(node+(here?', current stop':'')+(jobDesc?', '+jobDesc:''))
-  const target=move && !busy?` data-map-action="${move.index}" role="button" tabindex="0" aria-label="Drive to ${esc(node)}, ${move.edge.cost} ticks${jobDesc?', '+esc(jobDesc):''}"`:''
-  const icons=jobs.map(([kind],i)=>`<g class="world-badge is-${kind}" transform="translate(${w/2-8-(jobs.length-1-i)*14} 0)"><rect x="-6.3" y="-6.4" width="12.6" height="12.8" rx="2.5"/><g transform="scale(.82)">${glyph[kind]}</g></g>`).join('')
+  const cost=choice?ticks(choice.cost):''
+  const info=esc((here&&choice?'Stay at ':'')+node+(choice?', '+cost:'')+(jobDesc?', '+jobDesc:''))
+  const target=choice && !busy?` data-map-action="${choice.index}" role="button" tabindex="0" aria-label="${info}"`:''
+  const icons=jobs.map(([kind],i)=>`<g class="world-badge is-${kind}" transform="translate(${w/2-8-(jobs.length-1-i)*14} ${choice?-5:0})"><rect x="-6.3" y="-6.4" width="12.6" height="12.8" rx="2.5"/><g transform="scale(.82)">${glyph[kind]}</g></g>`).join('')
   return `<g class="world-stop${here?' is-here':''}${move?' is-open':''}"${target} transform="translate(${x} ${y})"><title>${info}</title>
-    ${here?'<ellipse class="world-parked" cy="-6" rx="18" ry="15"/>':''}<path class="world-stem" d="M0 0 L${dx} ${dy}"/><circle class="world-junction" r="${move?6.8:5}"/><circle class="world-hub" r="2"/>
-    <g class="world-sign" transform="translate(${dx} ${dy})"><rect class="world-sign-back" x="${-w/2}" y="${move?-11:-9}" width="${w}" height="${move?22:18}" rx="4"/>
-    <text x="${-jobs.length*7}" y="4.1">${esc(node)}</text>${icons}</g></g>`
+    <path class="world-stem" d="M0 0 L${dx} ${dy}"/><circle class="world-junction" r="${move?7.6:5}"/><circle class="world-hub" r="${move?3:2}"/>
+    <g class="world-sign" transform="translate(${dx} ${dy})"><rect class="world-sign-back" x="${-w/2}" y="${choice?-16:-9}" width="${w}" height="${choice?32:18}" rx="${choice?6:4}"/>
+    <text x="${-jobs.length*7}" y="${choice?-.6:4.1}">${esc(node)}</text>${icons}
+    ${choice?`<text class="world-place-cost" y="11">${here?'Stay · ':''}${cost}</text>`:''}</g></g>`
 }
 
 function vanSprite() {
@@ -177,7 +174,7 @@ function vanSprite() {
     </g>`
 }
 
-function courier(state,point,roads,feedback) {
+function courier(state,point,roads,feedback,waitIndex) {
   const action=feedback?.action?.[0]
   const travel=action==='move' && roads.find(r=>r.edge.src===feedback.from?.node && r.edge.dst===state.node)
   const [x,y]=point
@@ -190,9 +187,13 @@ function courier(state,point,roads,feedback) {
   const motion=moving?`<animateMotion dur="460ms" path="M0 0 Q${travel.cx-originX} ${travel.cy-originY} ${x-originX} ${y-originY}" keyPoints="0;1" keyTimes="0;1" calcMode="spline" keySplines=".28 .02 .23 1" fill="freeze"/>`:''
   const cue=animate && ['pick','drop','wait'].includes(action)
   const mark=cue?(action==='drop'?`<text y="4">+${esc(feedback.gain)}</text>`:`<g class="world-effect-icon">${glyph[action==='pick'?'pickup':'wait']}</g>`):''
+  // Only the parked van issues a wait. While travelling, its silhouette
+  // catches stray taps before they reach a different address underneath.
+  const transitShield=moving?`<rect class="world-van-hit" x="-20" y="-22" width="40" height="30" rx="8"><set attributeName="visibility" to="hidden" begin="460ms" fill="freeze"/></rect>`:''
+  const parkedHit=waitIndex!==undefined?`<rect class="world-van-hit" data-map-action="${waitIndex}" aria-hidden="true" x="${x-20}" y="${y-22}" width="40" height="30" rx="8"${moving?' visibility="hidden"':''}>${moving?'<set attributeName="visibility" to="visible" begin="460ms" fill="freeze"/>':''}</rect>`:''
   return `<g class="world-courier" transform="translate(${originX} ${originY})" aria-hidden="true"><g>${motion}
     <g transform="scale(${left?-1:1} 1) rotate(${tilt})">${vanSprite()}</g>
-    ${cue?`<g class="world-effect"><rect x="-14" y="-9" width="28" height="17" rx="5"/>${mark}</g>`:''}</g></g>`
+    ${cue?`<g class="world-effect"><rect x="-14" y="-9" width="28" height="17" rx="5"/>${mark}</g>`:''}${transitShield}</g></g>${parkedHit}`
 }
 
 // A board is immutable for the duration of a run. Cargo and legal moves are
@@ -211,7 +212,7 @@ function cityLayout(board,narrow) {
     const roads=board.edges.map(edge=>roadGeometry(edge,points,narrow))
     const signs=board.nodes.map(node=>{
       const roles=['origin','drop','recovery'].filter(role=>board.parcels.some(parcel=>parcel[role]===node))
-      return {node,reserved:signWidth(node,roles.length)}
+      return {node,reserved:Math.max(staySignWidth,signWidth(node,roles.length))}
     })
     const labels=markerPositions(roads,points,width,height,signs)
     plans[size]={points,width,height,roads,labels}
@@ -221,24 +222,31 @@ function cityLayout(board,narrow) {
 
 function drawCity(board,state,actions,busy,feedback,narrow,names) {
   const {points,width,height,roads,labels}=cityLayout(board,narrow)
-  const open=new Map()
+  const choices=new Map()
+  const waitIndex=actions.findIndex(action=>action[0]==='wait')
+  if(waitIndex>=0)choices.set(state.node,{index:waitIndex,cost:1})
   const streets=roads.map(road=>{
     const {edge}=road
     const index=edge.src===state.node?actions.findIndex(a=>a[0]==='move' && a[1]===edge.dst):-1
-    if(index>=0) open.set(edge.dst,{edge,index})
+    if(index>=0) choices.set(edge.dst,{index,cost:edge.cost})
     const cls='world-road'+(index>=0?' is-open':'')
-    const attrs=index>=0 && !busy?` data-map-action="${index}"`:''
+    const attrs=index>=0?` data-preview-action="${index}"`:''
     const detail=esc(`${edge.src} to ${edge.dst}, ${edge.cost} ticks${edge.windows.length?', green at '+windowsText(edge):''}`)
-    return {index,hit:attrs?roadHit(road,index):'',bed:`<g class="${cls}"${attrs}><title>${detail}</title>${roadPaint(road)}</g>`,
+    return {index,bed:`<g class="${cls}"${attrs}><title>${detail}</title>${roadPaint(road)}</g>`,
       tag:`<g class="${cls}"${attrs}><title>${detail}</title>${roadTag(road,state.t)}</g>`}
   }).sort((a,b)=>a.index-b.index)
-  const signHits=busy?'':names.filter(name=>open.has(name.node)).map(({node,w})=>{
+  const signHits=busy?'':names.filter(name=>choices.has(name.node)).map(({node,w})=>{
     const [x,y]=points[node], {dx,dy}=labels[node]
-    return `<rect class="world-touch-sign" data-map-action="${open.get(node).index}" x="${x+dx-w/2-3}" y="${y+dy-24}" width="${w+6}" height="48" rx="8" aria-hidden="true"/>`
+    const width=node===state.node?Math.max(w,staySignWidth):w
+    return `<g class="world-touch-stop" data-map-action="${choices.get(node).index}" aria-hidden="true"><circle cx="${x}" cy="${y}" r="18"/>
+      <rect x="${x+dx-width/2-3}" y="${y+dy-24}" width="${width+6}" height="48" rx="8"/></g>`
   }).join('')
-  const stops=names.map(name=>stopMark(name,labels[name.node],points[name.node],state.node===name.node,open.get(name.node),busy))
-  return `<svg class="world-board world-${narrow?'compact':'wide'}" viewBox="0 0 ${width} ${height}" role="group" aria-label="City map. You are at ${esc(state.node)}. Arrows mark one-way roads and numbers show their travel time in ticks.">
-    ${streets.map(s=>s.hit).join('')}${signHits}${streets.map(s=>s.bed).join('')}${streets.map(s=>s.tag).join('')}${stops.join('')}${courier(state,points[state.node],roads,feedback)}</svg>`
+  // Put the current stop after the destinations in keyboard order.
+  const ordered=names.filter(n=>n.node!==state.node).concat(names.find(n=>n.node===state.node))
+  const stops=ordered.map(name=>stopMark(name,labels[name.node],points[name.node],name.node===state.node,choices.get(name.node),busy))
+  const help=state.terminal?'Shift complete.':'Choose a highlighted stop to travel, or your van to stay for one tick.'
+  return `<svg class="world-board world-${narrow?'compact':'wide'}" viewBox="0 0 ${width} ${height}" role="group" aria-label="City map. You are at ${esc(state.node)}. ${help}">
+    ${signHits}${streets.map(s=>s.bed).join('')}${streets.map(s=>s.tag).join('')}${stops.join('')}${courier(state,points[state.node],roads,feedback,waitIndex>=0&&!busy?waitIndex:undefined)}</svg>`
 }
 
 export function streetMap(board,state,actions,busy=false,feedback=null) {

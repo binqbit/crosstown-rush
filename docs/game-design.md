@@ -4,14 +4,14 @@ Is it worth using the van’s last free slot on the package in front of you? In 
 
 ## A shift in the van
 
-You start at tick 0 with two cargo slots, one package aboard and zero points. The map shows the whole job up front. Arrows tell you which way you can drive and how many ticks each road takes. You can turn where roads meet at a marked stop. Each package shows where to collect it, its delivery address and payment, and any alternative address that accepts it for less.
+You start at tick 0 with two cargo slots, one package aboard and zero points. Each road shows its direction and travel cost. Highlighted signs mark the stops you can reach this turn. Each package shows where to collect it, its delivery address and payment, and any alternative address that accepts it for less.
 
 | Action | What happens |
 | --- | --- |
-| Drive | Follow one arrow and spend the ticks printed on that road. At the signaled crossing, you must depart on a listed green tick. Once you leave, you can finish crossing even if the light turns red. |
+| Drive | Choose a connected stop by name, on the map or in the list of destinations. The van takes the one-way road to that stop and spends its travel cost. At a signaled crossing you must depart on a listed green tick. Once you leave, you can finish crossing even if the light turns red. |
 | Pick up | Spend one tick to load one package at your stop. It takes one free slot. Driving past leaves it there, so consider whether the one-way streets will let you come back. |
 | Deliver | Choose one or more packages in the van that the stop accepts. Unloading them together takes one tick, awards each package’s payment and frees its slot. You can keep a package aboard for another address. |
-| Wait | Spend one tick where you are. Waiting can bring a later green within reach. Reading the map and comparing routes use no ticks. |
+| Stay here | Choose your parked van or **Stay here** to spend one tick at the current stop. Waiting can bring a later green within reach. Reading the map and comparing destinations use no ticks. |
 | Finish | End the shift immediately and keep the points already earned. Finishing takes no ticks. |
 
 The shift also ends when you use the last tick. On a 42-tick map, arriving at tick 41 leaves exactly one tick to unload both packages if the stop accepts them. Arriving at tick 42 leaves them aboard. A move that would take you past the limit or onto a red crossing is unavailable and costs nothing.

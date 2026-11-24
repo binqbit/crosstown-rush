@@ -37,7 +37,7 @@ export function home(today,notice) {
   const ticket = dailyTicket(today)
   const tips = [
     ['box','Two cargo slots','Start with one parcel aboard. Choose what fills the other slot.'],
-    ['clock','Time to think','Actions cost ticks. Reading the map costs nothing.'],
+    ['pin','Choose your next stop','Pick a place by name to drive there, or stay for one tick.'],
     ['signal','Catch the green','At a traffic light, enter the crossing on a green tick.']
   ]
   return '<div class="dispatch-home">'+
