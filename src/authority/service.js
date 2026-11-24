@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { RULES_VERSION, initialState, applyAction, replay, score } from '../game/rules.js';
 
 const prefix = 'courier:v1:';
@@ -83,23 +83,50 @@ function batchLimit(n) {
   return n;
 }
 
-async function bundledDay(day) {
-  return (await import('../content/calendar.js')).getPrepared(day);
+async function bundledDay(day,store) {
+  const calendar = await import('../content/calendar.js');
+  if (!calendar.afterPreparedDates(day)) return calendar.getPrepared(day);
+  const seedKey = prefix+'generation-seed:v1';
+  const seed = await store.get(seedKey) ?? await store.atomic([seedKey], ([existing]) => {
+    if (existing) return {result:existing};
+    const value = randomBytes(32).toString('hex');
+    return {set:[[seedKey,value]],result:value};
+  });
+  const midnight = Date.parse(day);
+  const previous = Array.from({length:30},(_,i) => infoKey(dayOf(midnight-(i+1)*86400000)));
+  return calendar.generate(day,seed,await store.many(previous));
 }
 
 export function createService(store, { getPrepared = bundledDay, now = Date.now } = {}) {
+  let preparing;
   async function dayRecord(day, today) {
     const key = dayKey(day);
     const existing = await store.get(key);
     if (existing || today !== day) return existing;
-    const prepared = await getPrepared(day);
+    // Share the computation among requests arriving on one worker. The store
+    // still decides which immutable artifact wins across workers or restarts.
+    if (preparing?.day !== day) {
+      const request = Promise.resolve().then(() => getPrepared(day,store)).then(pack=>publishDay(day,key,pack));
+      preparing = {day,request};
+    }
+    const active = preparing;
+    try {
+      return await active.request;
+    } finally {
+      if (preparing===active) preparing=undefined;
+    }
+  }
+  async function publishDay(day,key,prepared) {
     const selected = prepared?.primary ?? prepared?.reserve;
     if (!selected) return null;
-    const artifact = { ...selected, rulesVersion: RULES_VERSION };
+    const {history,...map} = selected;
+    const artifact = { ...map, rulesVersion: RULES_VERSION };
+    const info = {difficulty:artifact.difficulty};
+    if (history) info.selection = Object.values(prepared).filter(Boolean).map(pack=>pack.history);
     return store.atomic([key], ([current]) => {
       if (current) return { result: current };
       if (day !== dayOf(now())) return { result: null };
-      return { set: [[key, artifact], [infoKey(day), { difficulty: artifact.difficulty }]], add: [[opened, day, -Date.parse(day)]], result: artifact };
+      return { set: [[key, artifact], [infoKey(day), info]], add: [[opened, day, -Date.parse(day)]], result: artifact };
     });
   }
   async function requireDay(day, today) {

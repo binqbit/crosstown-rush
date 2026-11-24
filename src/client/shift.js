@@ -1,5 +1,5 @@
 import {CARRIED, DELIVERED, RECOVERED, WAITING, legalActions, score} from '../game/rules.js'
-import {btn, dateLabel, esc, icon, link} from './view.js'
+import {btn, dateLabel, difficultyName, esc, icon, link} from './view.js'
 import {streetMap, roadDetails} from './map.js'
 import './cockpit.css'
 
@@ -266,7 +266,9 @@ export function shiftView(run, options = {}) {
   const log = run.log.length ? '<details class="trip-document" id="route-log"><summary>' + icon('road') + 'Recent moves</summary><ol class="trip-log" start="' + ((run.sequence ?? run.log.length) - Math.min(8, run.log.length) + 1) + '">' +
     run.log.slice(-8).map(entry => '<li>' + esc(entry) + '</li>').join('') + '</ol></details>' : ''
   return '<div class="page shift-page trip"><header class="trip-title"><h1>' + esc(modes[mode]) + '</h1><div>' +
-    (day ? '<time datetime="' + esc(day) + '">' + esc(dateLabel(day, true)) + '</time>' : '') + (mode === 'ranked' ? '<span class="trip-ranked">Official attempt</span>' : '') + '</div></header>' +
+    (day ? '<span class="trip-date"><time datetime="' + esc(day) + '">' + esc(dateLabel(day, true)) + '</time>' +
+      (run.difficulty ? ' · ' + esc(difficultyName(run.difficulty)) : '') + '</span>' : '') +
+    (mode === 'ranked' ? '<span class="trip-ranked">Official attempt</span>' : '') + '</div></header>' +
     (mode === 'bonus' || mode === 'author' ? '<div class="edit-note">' + icon('layers') + '<div>' + esc(run.editLabel) + (mode === 'bonus' ? '<small>By ' + esc(run.author) + ' · Remix ID <code>' + esc(run.editId) + '</code></small>' : '') + '</div></div>' : '') +
     (options.notice ? '<div class="notice" role="alert">' + esc(options.notice) + '</div>' : '') +
     (state.terminal ? receipt(run, score(board, state)) + '<details class="trip-review" id="route-review"><summary>' + icon('road') + 'Review your final map</summary>' + mapPanel(run, actions, options, traveled) + '</details>' :

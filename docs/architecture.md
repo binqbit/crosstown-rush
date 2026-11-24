@@ -4,7 +4,7 @@ Crosstown Rush separates **what everyone plays**, **what counts in the official 
 
 | Component | Responsibility |
 | --- | --- |
-| Daily map library | Prepares and checks maps with different route decisions, then fixes the official map before its day starts. |
+| Daily map generator | Builds and checks routes at the day's difficulty and saves one official city when the date opens. |
 | Run rules | Apply the same travel, cargo, signal, delivery, and scoring rules throughout the experience. |
 | Result verification | Reconstructs a submitted route and derives its score from the official map. A legal route is not proof of who found it. |
 | Daily standings and archive | Keep each day's results separate and retain the matching original map for later practice. |
@@ -22,7 +22,9 @@ The intake record binds a complete action to its account, date, sequence and rec
 
 ## Preparing each date
 
-The preparation tool selects a primary and a reserve, calculates their maximum scores, and checks each allowed remix before the day opens. Ranked builds use a privately seeded calendar. Only the tutorial and interface are distributed in the browser bundle. When the server opens a day, it stores the selected city for that installation. Returning players and archived shifts load this stored city even after a new build. [Calendar preparation](../scripts/preparation/README.md)
+The midnight UTC job or the first request opens the daily. The server uses its installation's private seed, the date and recent puzzle history to generate routes for the scheduled difficulty. It checks candidate cities and their remixes before selecting a map. An operator can optionally prepare a private calendar for launch dates. After its last date, the server continues automatically. Only the tutorial and interface ship in the browser bundle.
+
+Opening a date saves its official city atomically. Two simultaneous starts receive the same map. Returning players and archived shifts load that saved city even after a new build. [Calendar preparation](../scripts/preparation/README.md)
 
 ## Stored player data
 

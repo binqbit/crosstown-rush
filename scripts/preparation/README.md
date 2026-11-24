@@ -1,8 +1,8 @@
 # Preparing daily maps
 
-The checked-in sample runs locally on a clean checkout. It covers November 23 through December 25, 2026 UTC. A Reddit installation serving ranked play needs its own unpublished catalog. Publishing the sample's seeds and route certificates makes those puzzles suitable for development and reproducing tests.
+The Reddit build generates ranked maps automatically. On first use, the official installation creates a private seed in Redis. The midnight UTC job or the first request of the day opens a verified map and saves it for everyone. The same map stays in the archive. Local play uses SQLite and starts with a reproducible sample from November 23 through December 25, 2026 UTC, then generates new dates.
 
-## Prepare a ranked calendar
+## Optionally prepare launch dates in advance
 
 From the repository root, use Python 3.11 or newer on Linux or macOS. The preparation tools use the standard library. Supply the intended first UTC day when starting an empty calendar.
 
@@ -12,9 +12,9 @@ python3 scripts/prepare-calendar.py --private --check
 CROSSTOWN_VERIFY_CATALOG=.local/ranked/season.json node --test tests/calendar.test.js
 ```
 
-The first command creates an owner-readable 32-byte random key at `.local/ranked/seed.key` and a server-only catalog at `.local/ranked/season.json`. The catalog includes a fingerprint of the key and a route certificate for each map. The seed key stays with the operator. Back up both files privately. A clean rebuild of the same dates with the same key and history produces the same catalog. A separate installation can use a copy of the prepared catalog to reproduce the same worldwide daily.
+The first command creates an owner-readable 32-byte random key at `.local/ranked/seed.key` and a server-only catalog at `.local/ranked/season.json`. The catalog includes a fingerprint of the key and a route certificate for each map. Back up both files privately to reproduce these prepared dates. The runtime generator uses a separate seed stored with the installation.
 
-To add dates, run `python3 scripts/prepare-calendar.py --private --days 30`, verify the output again and rebuild the Reddit server bundle with that catalog. Existing dates retain their maps. Preparing an overlapping date range skips the days already present. A gap or a conflicting concurrent extension produces an error. Preparation writes the complete checked batch atomically. Outside prepared dates, the game can still offer the tutorial and previously opened archives.
+Run `npm run build:reddit` to include the private calendar. Set `CROSSTOWN_RANKED_CATALOG` if you keep it elsewhere. With the default calendar absent, the installation generates maps starting on its first day. With a calendar present, generation takes over after the last prepared date. To extend an offline catalog deliberately, run `python3 scripts/prepare-calendar.py --private --days 30` and verify it again. The compiler skips previously prepared dates and writes a complete batch atomically. Cities that players have already opened stay fixed in storage.
 
 ## Reproduce the public sample
 
@@ -28,7 +28,7 @@ node --test tests/calendar.test.js tests/rules.test.js
 
 Choose an empty output path for a full regeneration. Changing `--workers` controls preparation speed. Selection always respects candidate index order.
 
-## What gets checked
+## What the offline compiler checks
 
 The compiler assembles a street layout and certifies it against the action rules, cargo capacity, posted green departures and shift limit. It computes the maximum score, checks each primary address, finds a profitable alternative and a path to partial delivery, and compares simple courier strategies with optimal play. It also checks alternate actions on an optimal route for zero-score traps. Cases whose exact search exhausts its budget are excluded.
 

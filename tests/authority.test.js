@@ -101,6 +101,34 @@ test('accepted terminal retries cross midnight, incomplete attempts expire, and 
   await assert.rejects(call('GET',url('practice','2026-02-31')),error(400));
 });
 
+test('two workers opening an uncatalogued date publish one city that survives restart and midnight', async t => {
+  const {store,filename,now,setTime} = setup(t);
+  const newDay = '2034-05-04';
+  setTime(newDay+'T00:00:01Z');
+  const first = createService(store,{now});
+  const secondStore = createLocalStore(filename);
+  let published;
+  try {
+    const second = createService(secondStore,{now});
+    const [a,b] = await Promise.all([
+      first.handle('POST',url('start',newDay),{},alice),
+      second.handle('POST',url('start',newDay),{},{userId:'t2_bob',username:'Bob'}),
+    ]);
+    assert.deepEqual(a.board,b.board);
+    assert.equal(a.difficulty,'challenge');
+    assert.deepEqual(a.actions,[]);
+    published = a.board;
+  } finally {secondStore.close();}
+  const restarted = createLocalStore(filename);
+  try {
+    const reopened = createService(restarted,{now,getPrepared(){throw Error('Attempted to regenerate a published date');}});
+    assert.deepEqual((await reopened.handle('POST',url('start',newDay),{},alice)).board,published);
+    setTime('2034-05-05T00:01:00Z');
+    assert.deepEqual((await reopened.handle('GET',url('practice',newDay),null,alice)).board,published);
+    assert.deepEqual((await reopened.handle('GET','/api/archive',null,alice)).days,[{day:newDay,difficulty:'challenge'}]);
+  } finally {restarted.close();}
+});
+
 test('all four tied at third qualify, each publishes once with a valid replay and a removed bonus stays claimed', async t => {
   const { call,complete,setTime,service } = setup(t);
   const players = ['A','B','C','D','E','F','G'].map(userId => ({userId, username:userId}));

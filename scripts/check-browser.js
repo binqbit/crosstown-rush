@@ -89,6 +89,12 @@ try {
       roads.map(road=>[road.dataset.roadFrom,road.dataset.roadTo]));
     assert.deepEqual(actual.sort(),expected.slice().sort(),'Only the confirmed directions are marked as driven');
   }
+  async function cityPlan(boardView=city){
+    return boardView.evaluate(svg=>({
+      scenery:svg.querySelector('.world-scenery').innerHTML,
+      roads:[...svg.querySelectorAll('[data-road-from]')].map(road=>[road.dataset.roadFrom,road.dataset.roadTo,road.querySelector('.world-asphalt').getAttribute('d')])
+    }));
+  }
   const places=page.getByRole('group',{name:'Where next?'});
   const marketCard=places.getByRole('button',{name:/Market/});
   const stayCard=places.getByRole('button',{name:/Stay here/i});
@@ -252,8 +258,52 @@ try {
   await page.getByText('Place 1 · '+official+' points').waitFor();
   await shot('standings-mobile'); await noOverflow();
 
+  // Exercise the normal ranked path after the last packaged date, across two players
+  // and another midnight. Each published city must also survive a browser reload.
+  const lastPrepared=Object.keys(season.days).sort().at(-1);
+  clock=Date.parse(lastPrepared+'T12:00:00Z')+86400000;
+  async function openNewDay(p){
+    await p.goto(origin+'/#daily');
+    await p.locator('[data-do="start"]').click();
+    await p.getByRole('heading',{name:'Ranked shift',exact:true}).waitFor();
+  }
+  await openNewDay(page);
+  assert.match(await page.locator('.trip-date').innerText(),/Easy|Regular|Challenge/);
+  const generated=await cityPlan();
+  assert.ok(generated.scenery.length>0 && generated.roads.length>0);
+  await shot('procedural-day');
+  const staleTab=await context.newPage();
+  await staleTab.goto(page.url());
+  await staleTab.getByRole('heading',{name:'Ranked shift',exact:true}).waitFor();
+  const from=await page.locator('.trip-stop h2').innerText();
+  await page.locator('.trip-destinations button.is-move').first().click();
+  await page.waitForFunction(start=>{
+    const stop=document.querySelector('.trip-stop h2');
+    return stop && stop.textContent!==start;
+  },from);
+  const to=await page.locator('.trip-stop h2').innerText();
+  await staleTab.locator('button.is-wait').click();
+  await staleTab.getByRole('alert').getByText(/latest confirmed position has been restored/).waitFor();
+  assert.equal(await staleTab.locator('.trip-stop h2').innerText(),to);
+  const syncedTrail=staleTab.locator('.world-board:visible [data-road-from].is-traveled');
+  assert.equal(await syncedTrail.count(),1);
+  assert.deepEqual(await syncedTrail.evaluate(el=>[el.dataset.roadFrom,el.dataset.roadTo]),[from,to]);
+  await staleTab.close();
+  await page.reload();
+  await page.getByRole('heading',{name:'Ranked shift',exact:true}).waitFor();
+  await checkDriven([[from,to]]);
+  assert.deepEqual(await cityPlan(),generated);
+  if(screenshotDir)await city.screenshot({path:join(screenshotDir,'generated-city-after-driving.png')});
+  await openNewDay(guest);
+  assert.deepEqual(await cityPlan(guest.locator('.world-board:visible')),generated);
+  clock+=86400000;
+  await openNewDay(page);
+  const nextCity=await cityPlan();
+  assert.notEqual(nextCity.scenery,generated.scenery);
+  assert.notDeepEqual(nextCity.roads,generated.roads);
+  await checkDriven([]);
   assert.deepEqual(errors,[]);
-  console.log('Browser passed. Tutorial 200, ranked '+official+', practice '+witness.optimum+', touch and keyboard, 280–1230px layouts, confirmed road history on reload, archive and published remix.');
+  console.log('Browser passed. Tutorial 200, ranked '+official+', practice '+witness.optimum+', touch and keyboard, 280–1230px layouts, confirmed road history on reload, archive, published remix and generated daily rollover for two couriers.');
 } finally {
   await browser?.close();
   await new Promise(resolve=>server.close(resolve));

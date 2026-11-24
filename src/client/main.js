@@ -106,8 +106,8 @@ function makeLocal(board,mode,day='',editId='',editLabel='') {
   return {...trial,...restoreRoute(board,[])}
 }
 function makeRanked(data) {
-  const {board,actions,day,state,sequence}=data
-  return {mode:'ranked',day,board,state,sequence,actions,log:restoreRoute(board,actions).log}
+  const {board,actions,day,difficulty,state,sequence}=data
+  return {mode:'ranked',day,difficulty,board,state,sequence,actions,log:restoreRoute(board,actions).log}
 }
 
 const controls = '[data-action], [data-map-action]'
@@ -194,7 +194,9 @@ async function navigate() {
       run=makeRanked(data);drawShift()
     } else if(section==='practice') {
       const result=await api(dayKey(day)+'/practice');if(token!==revision)return
-      run=makeLocal(result.board,section,day);drawShift()
+      run=makeLocal(result.board,section,day)
+      run.difficulty=result.difficulty
+      drawShift()
     } else if(section==='bonus') {
       const result=await api(dayKey(day)+'/remixes/'+encodeURIComponent(value));if(token!==revision)return
       run=makeLocal(result.board,section,day,value,result.label);run.author=result.author;drawShift()

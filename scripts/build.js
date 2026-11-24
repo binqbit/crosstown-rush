@@ -25,20 +25,48 @@ export function buildClient(watch = false) {
   });
 }
 
-async function rankedCatalog() {
+function rankedCatalog() {
   const catalogPath = resolve(process.env.CROSSTOWN_RANKED_CATALOG ?? at('.local/ranked/season.json'));
-  const raw = await readFile(catalogPath, 'utf8').catch(() => {
-    throw new Error('Prepare the ranked season with scripts/prepare-calendar.py --private before building for Reddit.');
-  });
-  const data = JSON.parse(raw);
-  if (data.provenance?.kind !== 'private-ranked-v1' || !/^[a-f0-9]{64}$/.test(data.provenance.keyId)) {
-    throw new Error('This catalog is a public development fixture. Select a privately prepared ranked season.');
-  }
   return {
     name: 'ranked-calendar',
     setup(build) {
       build.onResolve({filter: /^\.\/season\.json$/}, args =>
-        args.importer === at('src/content/calendar.js') ? {path:catalogPath} : undefined);
+        args.importer === at('src/content/calendar.js') ? {path:catalogPath,namespace:'ranked-calendar'} : undefined);
+      build.onLoad({filter:/.*/,namespace:'ranked-calendar'},async () => {
+        let raw;
+        try {
+          raw = await readFile(catalogPath,'utf8');
+        } catch (error) {
+          if (error.code!=='ENOENT' || process.env.CROSSTOWN_RANKED_CATALOG!==undefined) throw error;
+          // A new installation draws its own private seed from the OS on first use.
+          return {contents:'{"version":1,"days":{}}',loader:'json',watchFiles:[catalogPath]};
+        }
+        const data=JSON.parse(raw);
+        if (data.version!==1 || !data.days || typeof data.days!=='object' || Array.isArray(data.days) ||
+            data.provenance?.kind!=='private-ranked-v1' || !/^[a-f0-9]{64}$/.test(data.provenance.keyId)) {
+          throw new Error('Expected a private ranked map calendar.');
+        }
+        const {loadCalendar}=await import('../src/content/calendar.js');
+        const {mechanicalKey}=await import('../src/content/mechanical-key.js');
+        const calendar=loadCalendar(data);
+        for (const [day,pair] of Object.entries(data.days)) {
+          if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !Number.isFinite(Date.parse(day)) ||
+              new Date(day).toISOString().slice(0,10)!==day || !pair ||
+              !Object.hasOwn(pair,'primary') || !Object.hasOwn(pair,'reserve')) {
+            throw new Error('Invalid dated slots in private ranked map calendar.');
+          }
+          const verified=calendar.getPrepared(day);
+          for (const role of ['primary','reserve']) {
+            const entry=pair[role];
+            if (entry===null) continue; // Explicitly exhausted legacy slots stay closed.
+            if (!verified?.[role] || !['entry','regular','challenge'].includes(entry.difficulty) ||
+                !Array.isArray(entry.profile) || entry.profile.length!==5 || entry.key!==mechanicalKey(entry.board)) {
+              throw new Error('Invalid certified map in private ranked calendar: '+day+' '+role);
+            }
+          }
+        }
+        return {contents:raw,loader:'json',watchFiles:[catalogPath]};
+      });
     }
   };
 }
@@ -52,7 +80,7 @@ async function buildGame(watch, ranked) {
     target: 'node22',
     platform: 'node',
     bundle: true,
-    plugins: ranked ? [await rankedCatalog()] : [],
+    plugins: ranked ? [rankedCatalog()] : [],
     minify: true,
     logLevel: 'info'
   };

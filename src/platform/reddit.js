@@ -63,7 +63,7 @@ export function createRedditHandler({context, settings, redis, reddit, service})
     }
     if (path === '/internal/warm') {
       const {day,open} = await service.handle('GET','/api/today',undefined,null);
-      if (!open) console.warn('No prepared map for', day);
+      if (!open) console.warn('No qualified daily map for', day);
       return reply(res, 200, {});
     }
     if (path === '/internal/check-accounts') {

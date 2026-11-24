@@ -18,7 +18,7 @@
 .trip-title { gap: 14px; justify-content: space-between; padding: clamp(12px, 2.3vw, 27px) 0 12px; }
 .trip-title h1 { font: 700 clamp(2.2rem, 4vw, 3.65rem)/.98 var(--display); letter-spacing: -.03em; color: var(--trip-deep); }
 .trip-title > div { gap: 12px; flex-wrap: wrap; justify-content: flex-end; }
-.trip-title time { font-size: .82rem; font-weight: 700; color: var(--trip-muted); }
+.trip-date { font-size: .82rem; font-weight: 700; color: var(--trip-muted); }
 .trip .edit-note { display: flex; align-items: center; gap: 8px; margin-bottom: 9px; padding: 8px 12px; border-left: 3px solid #bd8a47; background: #f4e7ca; color: #53442c; font-size: .82rem; }
 .trip .edit-note > .icon { flex: none; width: 18px; height: 18px; }
 .trip .edit-note small { display: block; overflow-wrap: anywhere; font-size: .71rem; }
@@ -211,7 +211,7 @@
 @media (max-width:650px) {
   .trip { padding-inline: clamp(8px,2.7vw,17px); }
   .trip-title { padding: 10px 0; }.trip-title h1 { font-size: 2rem; }
-  .trip-title > div { gap: 5px; }.trip-title time { font-size: .7rem; }.trip-ranked { font-size: .58rem; }
+  .trip-title > div { gap: 5px; }.trip-date { font-size: .7rem; }.trip-ranked { font-size: .58rem; }
   .trip .trip-hud { grid-template-columns: minmax(62px,.65fr) minmax(55px,.6fr) minmax(145px,1.8fr); margin-bottom: 7px; }
   .trip-hud > .trip-meter, .trip-hud > .trip-van { padding: 6px 8px 8px; }
   .trip-hud .trip-meter > small, .trip-hud .trip-van > small { font-size: .55rem; gap: 3px; }
