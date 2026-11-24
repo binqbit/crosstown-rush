@@ -12,7 +12,7 @@ Delivery earns points and frees a cargo slot. If a planned green window closes b
 
 ## 3. Finish and compare your run
 
-The result shows the points earned and which deliveries succeeded. The official leaderboard compares eligible runs under the same map rules. The in-game clock is a planning resource, not a measure of how quickly a person reads or taps. You can try a different route and review where the first one lost an opportunity.
+The result shows the points earned and which deliveries succeeded. Your first attempt is the only one eligible for the day’s standings, even if you score higher in practice. The in-game clock is a planning resource, not a measure of how quickly a person reads or taps. You can try a different route and review where the first one lost an opportunity.
 
 ## 4. Return when the day closes
 
