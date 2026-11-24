@@ -1,0 +1,85 @@
+{
+  "$schema": "https://developers.reddit.com/schema/config-file.v1.json",
+  "name": "crosstown-rush",
+  "post": {
+    "dir": "dist/client",
+    "entrypoints": {
+      "default": {
+        "entry": "preview.html",
+        "height": "regular",
+        "inline": true
+      },
+      "game": {
+        "entry": "index.html",
+        "height": "tall"
+      }
+    }
+  },
+  "server": {
+    "dir": "dist/server",
+    "entry": "index.cjs"
+  },
+  "permissions": {
+    "redis": true,
+    "reddit": true,
+    "http": {
+      "enable": false
+    }
+  },
+  "settings": {
+    "global": {
+      "officialSubreddit": {
+        "type": "string",
+        "label": "Official subreddit",
+        "helpText": "Subreddit name without r/ that hosts the shared daily game."
+      }
+    }
+  },
+  "menu": {
+    "items": [
+      {
+        "label": "Open or create Crosstown Rush",
+        "location": "subreddit",
+        "forUserType": "moderator",
+        "endpoint": "/internal/menu/create-post"
+      },
+      {
+        "label": "Remove a Crosstown Rush remix",
+        "location": "subreddit",
+        "forUserType": "moderator",
+        "endpoint": "/internal/menu/remove-remix"
+      }
+    ]
+  },
+  "forms": {
+    "removeRemix": "/internal/form/remove-remix"
+  },
+  "triggers": {
+    "onAppInstall": "/internal/warm",
+    "onAppUpgrade": "/internal/warm",
+    "onPostDelete": "/internal/post-delete"
+  },
+  "scheduler": {
+    "tasks": {
+      "open-day": {
+        "endpoint": "/internal/warm",
+        "cron": "0 0 * * *"
+      },
+      "check-accounts": {
+        "endpoint": "/internal/check-accounts",
+        "cron": "*/5 * * * *"
+      }
+    }
+  },
+  "scripts": {
+    "dev": "npm run build:watch",
+    "build": "npm run build:reddit"
+  },
+  "sourceIgnores": [
+    ".agent-workspace/",
+    "private-docs/",
+    ".local/",
+    ".env",
+    ".env.*"
+  ]
+}

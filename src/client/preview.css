@@ -1,0 +1,13 @@
+* { box-sizing: border-box; }
+body { margin: 0; background: #f7f4ea; color: #173a31; font: 500 15px/1.35 'DM Sans', sans-serif; }
+main { position: relative; isolation: isolate; display: flex; align-items: end; min-height: min(100svh, 460px); overflow: hidden; }
+.scene { position: absolute; inset: 0; z-index: -1; background: linear-gradient(90deg, #f7f4ea 7%, #f7f4eae8 30%, #f7f4ea00 70%), url('./assets/dispatch.webp') center / cover; }
+.dispatch { padding: clamp(15px, 4.5vw, 36px); max-width: 82%; }
+.date { font-size: .8em; font-weight: 700; text-transform: uppercase; letter-spacing: .07em; }
+h1 { max-width: 7em; font: 700 clamp(44px, 8vw, 78px)/.95 'Barlow Condensed', sans-serif; margin: 6px 0; text-transform: uppercase; }
+.dispatch > p:not(.date) { max-width: 29ch; margin: 10px 0; }
+button { border: 0; border-radius: 4px; padding: 12px 19px; background: #ffce54; color: #17352c; font: 700 16px 'DM Sans', sans-serif; cursor: pointer; }
+button:focus-visible { outline: 3px solid #17483a; outline-offset: 4px; }
+button span { margin-left: 12px; }
+[role=status]:empty { display: none; }
+@media (max-width: 440px) { .scene { background-position: 65% center; } .dispatch { background: linear-gradient(90deg, #f7f4eaee, #f7f4eab0, transparent); } }

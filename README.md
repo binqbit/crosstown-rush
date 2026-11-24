@@ -4,6 +4,34 @@ Crosstown Rush is a daily courier puzzle for Reddit. Everyone gets the same city
 
 The clock advances when you act, not while you think. Take the nearby package for a reliable score, or leave room for a higher-value run across town. Compare routes on the daily leaderboard, then return to old maps for practice or to try a separate challenge shaped by a top player.
 
+## Play locally
+
+Use Node.js 22.13 or newer and npm. From the project directory run:
+
+```sh
+npm ci
+npm run dev
+```
+
+Open [Crosstown Rush on localhost](http://127.0.0.1:4173). The tutorial is available immediately. Starting the daily assigns the browser its ranked attempt. The local server stores moves, scores and published remixes in `.local/couriers.sqlite`. Keeping the browser cookie lets you resume after restarting the server. The public development calendar covers November 23 through December 25, 2026.
+
+## Run on Reddit
+
+The Devvit post opens the game in an expanded view. Ranked play uses the account supplied by Reddit and the installation’s Redis storage. Before a hosted playtest, prepare the private map calendar for the intended dates, then build it with `npm run build:reddit`. The preparation guide includes the commands for creating, checking and extending a season. [Prepare maps](scripts/preparation/README.md)
+
+Sign in with `npx devvit login` using a developer account that moderates the test community. Run `npm run playtest -- SUBREDDIT` to install the test build there. After installation, set the global `officialSubreddit` to that community’s name with `npx devvit settings set officialSubreddit` in a second terminal. The moderator menu action **Open or create Crosstown Rush** creates the game post. The same post opens each new UTC day and provides access to the archive. [Reddit’s Devvit documentation](https://developers.reddit.com/docs/capabilities/devvit-web/devvit_web_overview)
+
+## Verify the game
+
+```sh
+npm test
+python3 -m unittest discover -s tests
+npm run build
+npm run test:browser
+```
+
+The browser check uses Chrome or Chromium and a temporary local database. Set `CHROME_BIN` to the browser executable if it is outside your search path. It plays the tutorial, reloads a ranked run, improves the score in practice and publishes a remix after the test clock advances to the next day.
+
 ## Docs
 
 - [Game design](docs/game-design.md) explains the rules, a worked route and how daily maps are chosen.
