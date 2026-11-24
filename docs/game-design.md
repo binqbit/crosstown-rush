@@ -72,6 +72,6 @@ The daily closes at midnight UTC. A finish received before that cutoff counts on
 
 ## A winner’s remix
 
-After the standings are final, an eligible top player can propose one change to the archived city. Edits tested in the simulator include moving a green window one or two ticks earlier or later, changing a road’s travel time by one tick, or swapping the pickup sites of two packages that start outside the van.
+After the standings are final, every player in first, second or third place can publish one remix of the archived city. Everyone tied at one of those places gets the same opportunity. For example, four players tied for first can each make a remix. Edits tested in the simulator include moving a green window one or two ticks earlier or later, changing a road’s travel time by one tick, or swapping the pickup sites of two packages that start outside the van.
 
 Before offering the reward, the game checks that the map admits at least one worthwhile edit. The author chooses their change and demonstrates a route. The modified city must still support its deliveries and offer a reason to rethink the original route. In one tested remix, moving the green two ticks earlier displaced a 320-point run. The new best route earned 291 and called at the shelter and the library. Players can try the remix as a separate bonus puzzle. Its scores stay out of the official daily standings.

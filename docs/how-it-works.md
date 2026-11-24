@@ -20,4 +20,4 @@ A closed official map stays available in the archive with its final standings. P
 
 ## 5. Play a winner's remix
 
-After the official ranking is finalized, an eligible top player can choose to propose a bounded change to that same map. A candidate must pass playability checks before it becomes a separate, optional bonus challenge. Players can compare what changed while the original map and ranking remain intact.
+After the official ranking is finalized, each player in places 1–3, including everyone tied at those places, can propose one remix of that same map. A candidate must pass playability checks before it becomes a separate, optional bonus challenge. Players can compare what changed while the original map and ranking remain intact.
