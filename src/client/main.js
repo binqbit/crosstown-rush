@@ -4,6 +4,7 @@ import '@fontsource/dm-sans/latin-400.css'
 import '@fontsource/dm-sans/latin-500.css'
 import '@fontsource/dm-sans/latin-700.css'
 import './style.css'
+import badge from './assets/badge.svg'
 import {initialState,legalActions,applyAction,score} from '../game/rules.js'
 import {tutorial} from '../game/tutorial.js'
 import {esc,icon,btn,link} from './view.js'
@@ -43,7 +44,7 @@ function nav(section) {
   const key=active
   if(navKey===key)return
   navKey=key
-  header.innerHTML='<div class="nav-shell"><a href="#daily" class="brand" aria-label="Crosstown Rush home"><span class="brand-mark">'+icon('van')+'</span><span>Crosstown <i>Rush</i></span></a><nav aria-label="Game sections">'+
+  header.innerHTML='<div class="nav-shell"><a href="#daily" class="brand" aria-label="Crosstown Rush home"><span class="brand-mark"><img src="'+badge+'" alt=""></span><span>Crosstown <i>Rush</i></span></a><nav aria-label="Game sections">'+
     [['daily','Daily shift','road'],['standings','Standings','trophy'],['archive','Archive','archive']].map(([href,name,ic])=>'<a href="#'+href+'"'+(active===href?' aria-current="page"':'')+'>'+icon(ic)+'<span>'+name+'</span></a>').join('')+'</nav></div>'
 }
 
@@ -105,16 +106,50 @@ function makeRanked(data,log=[]) {
   return {mode:'ranked',day:data.day,board:data.board,state:data.state,sequence:data.sequence,log,actions:[]}
 }
 
-function drawShift(focusAction=false) {
-  const open=[...content.querySelectorAll('details[open]')].map(d=>d.id)
-  const mapScroll=content.querySelector('.map-scroller')?.scrollLeft||0
-  content.innerHTML=shiftView(run,{notice,busy,confirm,zoom})
+const controls = '[data-action], [data-map-action]'
+let lastPointerAction = null
+
+function rememberFocus() {
+  const el=document.activeElement
+  if(!content.contains(el) || !el.matches(':focus-visible'))return null
+  if(el.dataset.do)return {command:el.dataset.do}
+  if(!el.matches(controls) || !run)return null
+  const kind=el.hasAttribute('data-map-action')?'data-map-action':'data-action'
+  const action=legalActions(run.board,run.state)[Number(el.getAttribute(kind))]
+  return action?{kind,action}:null
+}
+
+function drawShift({focus,feedback}={}) {
+  const open=[...content.querySelectorAll('details[open][id]')].map(d=>d.id)
+  const previousMap=content.querySelector('.map-scroller')
+  const left=previousMap?.scrollLeft||0, top=previousMap?.scrollTop||0
+  content.innerHTML=shiftView(run,{notice,busy,confirm,zoom,feedback})
   for(const id of open){const d=document.getElementById(id);if(d)d.open=true}
   const map=content.querySelector('.map-scroller')
-  if(map)map.scrollLeft=mapScroll
-  if(focusAction){
-    const target=confirm?content.querySelector('[data-do="cancel-finish"]'):run.state.terminal?content.querySelector('.receipt-links .button'):content.querySelector('.command-list button')
-    if(target)target.focus({preventScroll:true})
+  if(map){map.scrollLeft=left;map.scrollTop=top}
+  let target
+  if(run.state.terminal && feedback){
+    const receipt=content.querySelector('.receipt')
+    if(receipt){
+      if(focus){receipt.tabIndex=-1;target=receipt}
+      const bounds=receipt.getBoundingClientRect()
+      if(bounds.top<0 || bounds.top>innerHeight-110)receipt.scrollIntoView({block:'start'})
+    }
+  }else if(focus?.command){
+    target=content.querySelector('[data-do="'+CSS.escape(focus.command)+'"]')
+  }else if(focus?.kind){
+    const actions=legalActions(run.board,run.state)
+    const index=actions.findIndex(action=>JSON.stringify(action)===JSON.stringify(focus.action))
+    const selector=focus.kind==='data-map-action'?'[data-map-action][tabindex="0"]':'button[data-action]'
+    const visible=[...content.querySelectorAll(selector)].filter(el=>el.getClientRects().length)
+    target=visible.find(el=>el.getAttribute(focus.kind)===String(index))||visible[0]||content.querySelector('button[data-action]')
+  }else if(focus?.first){
+    target=content.querySelector('[data-action]')
+  }
+  target?.focus({preventScroll:true})
+  if(target && (confirm || target.matches(':focus-visible'))){
+    const bounds=target.getBoundingClientRect()
+    if(bounds.top<0 || bounds.bottom>innerHeight)target.scrollIntoView({block:'nearest'})
   }
 }
 
@@ -124,6 +159,9 @@ async function navigate() {
   const [section,day,value]=route
   nav(section)
   notice='';confirm=false;zoom=false;run=null;busy=false
+  lastPointerAction=null
+  content.removeAttribute('aria-busy')
+  announcer.textContent=''
   loading=true
   content.innerHTML='<div class="page"><p class="loading">Opening dispatch…</p></div>'
   try {
@@ -193,23 +231,36 @@ async function startRanked() {
   }finally{if(token===revision)busy=false}
 }
 
-async function takeAction(action) {
+async function takeAction(action,focus) {
   if(busy||!run||run.state.terminal)return
   const token=revision,prev=run.state
   const text=describe(run.board,prev,action)[0]
+  const initialFocus=document.activeElement
+  let feedback,syncTimer
   notice='';confirm=false;busy=true
   try {
     if(run.mode==='ranked'){
-      drawShift()
+      content.setAttribute('aria-busy','true')
+      for(const el of content.querySelectorAll(controls))el.setAttribute('aria-disabled','true')
+      syncTimer=setTimeout(()=>{
+        if(token!==revision)return
+        const indicator=content.querySelector('.shift-sync')
+        if(indicator)indicator.hidden=false
+      },250)
       const latest=await api(dayKey(run.day)+'/action',{sequence:run.sequence,action})
       if(token!==revision)return
-      run=makeRanked(latest,[...run.log,text])
+      run.state=latest.state
+      run.sequence=latest.sequence
+      run.log.push(text)
       if(today)today.attempt={sequence:latest.sequence,terminal:latest.state.terminal,points:latest.points}
     }else{
       run.state=applyAction(run.board,prev,action)
       run.actions.push(action);run.log.push(text);saveLocal()
     }
-    announcer.textContent=text+'. Tick '+run.state.t+'. '+score(run.board,run.state)+' points.'
+    const points=score(run.board,run.state)
+    const gain=points-score(run.board,prev)
+    feedback={action,from:prev,to:run.state,gain}
+    announcer.textContent=text+'. '+(gain?'Earned '+gain+' points. ':'')+(run.state.terminal?'Shift complete.':'At '+run.state.node+'. '+(run.board.H-run.state.t)+' ticks left.')+' '+points+' points total.'
   } catch(error) {
     if(token!==revision)return
     notice=networkMessage(error)
@@ -228,7 +279,11 @@ async function takeAction(action) {
       }
     }
   } finally {
-    if(token===revision){busy=false;if(run)drawShift(true)}
+    clearTimeout(syncTimer)
+    if(token===revision){
+      busy=false;content.removeAttribute('aria-busy')
+      if(run)drawShift({focus:document.activeElement===initialFocus?focus:rememberFocus(),feedback})
+    }
   }
 }
 
@@ -243,36 +298,59 @@ async function publish() {
     announcer.textContent='Remix published.'
     go('#bonus/'+run.day+'/'+encodeURIComponent(item.id))
   }catch(error){
-    if(token===revision){notice=networkMessage(error);drawShift()}
+    if(token===revision){notice=networkMessage(error);busy=false;drawShift({focus:{command:'publish'}})}
   }finally{if(token===revision)busy=false}
 }
 
-function handle(el){
+function handle(el,event){
   if(!el||busy||loading)return
   const cmd=el.dataset.do
   if(cmd==='start')return void startRanked()
   if(cmd==='retry')return void navigate()
   if(!run)return
-  if(cmd==='zoom'){zoom=!zoom;drawShift();content.querySelector('[data-do="zoom"]').focus({preventScroll:true});return}
+  const focus=rememberFocus()
+  if(cmd==='zoom'){zoom=!zoom;drawShift({focus});return}
   if(cmd==='restart'&&run.mode!=='ranked'){
-    run.state=initialState(run.board);run.log=[];run.actions=[];notice='';confirm=false;saveLocal();drawShift(true);return
+    run.state=initialState(run.board);run.log=[];run.actions=[];notice='';confirm=false;saveLocal();drawShift({focus:focus?{first:true}:null});window.scrollTo(0,0);return
   }
   if(cmd==='publish')return void publish()
-  if(cmd==='confirm-finish')return void takeAction(['finish'])
-  if(cmd==='cancel-finish'){confirm=false;drawShift(true);return}
+  if(cmd==='confirm-finish')return void takeAction(['finish'],focus)
+  if(cmd==='cancel-finish'){confirm=false;drawShift({focus:{kind:'data-action',action:['finish']}});return}
   const index=el.dataset.action??el.dataset.mapAction
   if(index!==undefined && !run.state.terminal){
     const action=legalActions(run.board,run.state)[Number(index)]
     if(!action)return
-    if(action[0]==='finish'){confirm=true;drawShift(true);return}
-    void takeAction(action)
+    if(event.type==='click' && event.detail>0){
+      const signature=JSON.stringify(action)
+      const {clientX:x,clientY:y,timeStamp:time}=event
+      const last=lastPointerAction
+      if(event.detail>1 && last && time-last.time<500 && Math.hypot(x-last.x,y-last.y)<7 && last.signature!==signature)return
+      lastPointerAction={x,y,time,signature}
+    }
+    if(action[0]==='finish'){confirm=true;drawShift({focus:{command:'cancel-finish'}});return}
+    void takeAction(action,focus)
   }
 }
 
-content.addEventListener('click',event=>handle(event.target.closest('[data-do],[data-action],[data-map-action]')))
+content.addEventListener('click',event=>handle(event.target.closest('[data-do],'+controls),event))
 content.addEventListener('keydown',event=>{
-  if(['Enter',' '].includes(event.key)&&event.target.hasAttribute('data-map-action')){event.preventDefault();handle(event.target)}
+  if(!['Enter',' '].includes(event.key) || !event.target.matches(controls))return
+  if(event.repeat){event.preventDefault();return}
+  if(event.target.hasAttribute('data-map-action')){event.preventDefault();handle(event.target,event)}
 })
+
+// Link the street to its matching command, including when navigating by keyboard.
+function preview(el) {
+  const index=el?.dataset?.mapAction??el?.dataset?.action
+  for(const option of content.querySelectorAll(controls)){
+    const matches=index!==undefined && (option.dataset.mapAction??option.dataset.action)===index
+    option.classList.toggle('is-preview',matches)
+  }
+}
+content.addEventListener('pointerover',e=>{if(e.pointerType!=='touch')preview(e.target.closest(controls))})
+content.addEventListener('pointerleave',()=>preview(document.activeElement.closest(controls)))
+content.addEventListener('focusin',e=>preview(e.target.closest(controls)))
+content.addEventListener('focusout',e=>preview(e.relatedTarget?.closest?.(controls)))
 document.querySelector('.skip').addEventListener('click',event=>{event.preventDefault();content.focus()})
 window.addEventListener('hashchange',navigate)
 void navigate()
