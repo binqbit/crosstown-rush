@@ -12,6 +12,8 @@ Crosstown Rush separates **what everyone plays**, **what counts in the official 
 
 The daily map library sends one fixed map to players. A played route goes through result verification before it can enter the standings. At close, the original map and its results move into the archive. A top player can use that archived map as the starting point for a new bonus challenge, but the workshop cannot rewrite the original.
 
+The client lays out each directed street and fits buildings and greenery into the free space around it. The date and street network determine the appearance at each screen size. The player’s trail comes from the confirmed moves in their own shift. Returning to a saved shift restores that trail, including the direction of each trip.
+
 ## Keeping the ranked shift
 
 The server records the account’s first start and confirms moves in order. Each action includes the number of already confirmed moves. Repeating a request after a lost reply recovers the same shift, including when a second tab already advanced it. The server derives points by replaying the route with the rules attached to the city.

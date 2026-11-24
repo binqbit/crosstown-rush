@@ -4,6 +4,8 @@
 
 Each day, the community sees the same layout, packages, and traffic-light schedule. The map shows which roads you can take, what each trip costs, and where regular and partial-value deliveries are accepted. A short practice map introduces pickup, delivery, and the game clock without affecting the daily leaderboard.
 
+The city is built from its streets. Houses and shops line the roads, with trees and small squares between blocks. Arrowheads along each street point toward its destination. Once you drive it, the map marks that direction as **Already driven**. To go back, there must be an open road pointing back to your previous stop.
+
 ## 2. Load, drive, and deliver
 
 Start with a package already in the van. To move, choose a nearby stop by name in **Where next?** or tap its highlighted sign on the map. Each choice shows how many ticks the trip takes. To spend one tick at your current stop, choose **Stay here** or tap your parked van. This can let you catch a green light.

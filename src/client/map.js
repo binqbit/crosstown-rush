@@ -1,58 +1,14 @@
 import {CARRIED, WAITING} from '../game/rules.js'
 import {esc, icon, windowsText} from './view.js'
+import {cityStreets} from './city-layout.js'
+import {cityScenery} from './city-scenery.js'
 import './world.css'
 
-// The same junctions keep recognizable addresses across shifts. On narrow screens
-// the city folds south so that the coast and every stop still fit in the post.
-const wide = {
-  Depot:[60,195], Market:[182,108], Library:[345,54], Exchange:[350,201],
-  Bridge:[503,106], Harbor:[649,53], Shelter:[639,282], Station:[163,295],
-  Foundry:[342,309], Park:[498,336], Square:[508,228],
-  marketLink:[226,181], exchangeLink:[442,186], bridgeLink:[590,174]
-}
-const compact = {
-  Depot:[41,59], Market:[147,61], Library:[47,163], Exchange:[130,239],
-  Bridge:[237,137], Harbor:[316,52], Shelter:[306,331], Station:[37,284],
-  Foundry:[107,359], Park:[214,424], Square:[210,331],
-  marketLink:[153,151], exchangeLink:[226,242], bridgeLink:[310,215]
-}
-const splitRoads = {Market:'marketLink', Exchange:'exchangeLink', Bridge:'bridgeLink'}
 const glyph = {
   pickup:'<path d="m-5-2 5-3 5 3v5l-5 3-5-3zm0 0 5 3 5-3M0 1v5"/>',
   delivery:'<path d="M-4 6V-5m0 0c3-3 6 2 9 0v6c-3 2-6-2-9 0"/>',
   recovery:'<path d="M-5-1h6c5 0 5 6 0 6h-1M-2-4l-3 3 3 3"/>',
   wait:'<circle r="5"/><path d="M0-3v3l2 1"/>'
-}
-
-function layout(board, narrow) {
-  const atlas=narrow?compact:wide
-  const points={}
-  const compactScale=board.nodes.length<=8 ? .75 : board.nodes.length<=11 ? .81 : .9
-  for (const [i,node] of board.nodes.entries()) {
-    const source=board.edges.find(edge=>edge.dst===node)?.src
-    const [x,y]=atlas[node] ?? atlas[splitRoads[source]] ?? [45+(i%3)*105,50+Math.floor(i/3)*60]
-    points[node]=[x,narrow ? Math.round(y*compactScale) : y]
-  }
-  const width=narrow?360:710
-  const height=(narrow?Math.max(...Object.values(points).map(p=>p[1]))+42:
-    board.nodes.includes('Park')?385:board.nodes.includes('Station')?347:326)
-  return {points,width,height}
-}
-
-function roadGeometry(edge,points,narrow) {
-  const [x,y]=points[edge.src], [endX,endY]=points[edge.dst]
-  const dx=endX-x, dy=endY-y, length=Math.hypot(dx,dy)||1
-  // Long bypasses bow around the central junctions. Local streets only bend slightly.
-  const bypass=(edge.dst==='Library' && !['Market','Exchange'].includes(edge.src)) ||
-    (edge.dst==='Harbor' && edge.src!=='Bridge')
-  const bend=(bypass?-.22:.07)*length
-  let cx=(x+endX)/2-dy/length*bend, cy=(y+endY)/2+dx/length*bend
-  if (edge.src==='Park' && edge.dst==='Harbor') {
-    cx=narrow?427:693
-    cy=narrow?(y+endY)*.59:197
-  }
-  const sample=t=>[(1-t)**2*x+2*(1-t)*t*cx+t*t*endX,(1-t)**2*y+2*(1-t)*t*cy+t*t*endY]
-  return {edge,x,y,cx,cy,endX,endY,sample,path:`M${x} ${y} Q${cx} ${cy} ${endX} ${endY}`}
 }
 
 const box=(x,y,w,h)=>({x:x-w/2,y:y-h/2,w,h})
@@ -61,20 +17,36 @@ const overlap=(a,b)=>Math.max(0,Math.min(a.x+a.w,b.x+b.w)-Math.max(a.x,b.x))*
 
 function markerPositions(roads,points,width,height,names) {
   const stops=Object.values(points).map(([x,y])=>box(x,y-5,34,28))
+  for(const road of roads)for(const bridge of road.bridges)stops.push(box(...bridge.center,24,24))
   const streetSamples=roads.map(road=>Array.from({length:9},(_,i)=>box(...road.sample((i+1)/10),6,6)))
   const boundary={x:2,y:2,w:width-4,h:height-4}
   const tags=[]
   const placeTag=(road,i,occupied,refine=false)=>{
-    const w=road.edge.windows.length?37:road.edge.cost>=10?31:25
-    const samples=refine?[road.tag.t,.5,.55,.45,.61,.39,.67,.33,.73,.27,.79,.21]:[.5,.57,.43,.64,.36,.71,.29,.77,.23]
+    // A remix can change a one-digit fare to two digits on the same road.
+    const w=Math.max(31, String(road.edge.cost).length*7+15)+(road.edge.windows.length?7:0)
+    const samples=refine?[road.tag.t,.5,.55,.45,.61,.39,.67,.33,.73,.27,.79,.21,.84,.16]:[.5,.57,.43,.64,.36,.71,.29,.77,.23]
     let best
-    for(const t of samples) {
-      const [x,y]=road.sample(t)
+    const tryPosition=(t,offset)=>{
+      const [ax,ay]=road.sample(t)
+      const dx=(1-t)*(road.cx-road.x)+t*(road.endX-road.cx)
+      const dy=(1-t)*(road.cy-road.y)+t*(road.endY-road.cy)
+      const length=Math.hypot(dx,dy)||1
+      const x=ax-offset*dy/length, y=ay+offset*dx/length
       const rect=box(x,y,w+3,19)
       const outside=rect.w*rect.h-overlap(rect,boundary)
       const crossings=streetSamples.reduce((sum,other,j)=>sum+(j===i?0:other.reduce((n,b)=>n+overlap(rect,b),0)),0)
-      const penalty=occupied.reduce((sum,b)=>sum+overlap(rect,b),0)*40+outside*100+crossings*.18+Math.abs(t-.5)*10
-      if(!best || penalty<best.penalty) best={x,y,t,w,penalty}
+      const clashes=occupied.reduce((sum,b)=>sum+overlap(rect,b),0)
+      const penalty=clashes*40+outside*100+crossings*.18+Math.abs(t-.5)*10+Math.abs(offset)*1.5
+      if(!best || penalty<best.penalty) best={x,y,ax,ay,t,w,penalty,obstructed:clashes+outside>.01}
+    }
+    for(const t of samples)tryPosition(t,0)
+    // A short street between two large signs can have no room for its cost.
+    // Keep its tag attached to the street with a short leader in that case.
+    if(refine){
+      for(const distance of [8,16,24,32,40,48,56]) {
+        if(!best.obstructed)break
+        for(const t of samples){tryPosition(t,distance);tryPosition(t,-distance)}
+      }
     }
     road.tag=best
     return box(best.x,best.y,w+3,19)
@@ -90,7 +62,9 @@ function markerPositions(roads,points,width,height,names) {
       [w/3,22],[-w/3,22],[w/3,-25],[-w/3,-25],[0,35],[0,-39],
       [w/2+9,16],[-w/2-9,16],[w/2+9,-16],[-w/2-9,-16],
       [w/3,35],[-w/3,35],[w/3,-39],[-w/3,-39],
-      [0,45],[0,-48],[w/3,45],[-w/3,45],[w/3,-48],[-w/3,-48]
+      [0,45],[0,-48],[w/3,45],[-w/3,45],[w/3,-48],[-w/3,-48],
+      [w/2+10,29],[-w/2-10,29],[w/2+10,-30],[-w/2-10,-30],
+      [w/2,39],[-w/2,39],[w/2,-40],[-w/2,-40]
     ]
     const best=candidates.map(([dx,dy],i)=>{
       const rect=box(x+dx,y+dy,w+4,34)
@@ -129,8 +103,30 @@ function stopName(board,state,node) {
   return {node,jobs,w:signWidth(node,jobs.length)}
 }
 
-function roadPaint(road) {
-  return `<path class="world-curb" d="${road.path}"/><path class="world-asphalt" d="${road.path}"/><path class="world-dashes" d="${road.path}"/>`
+// Arrows follow the tangent toward the destination and leave space around signs.
+function directionMarks(road,obstacles) {
+  const length=Math.hypot(road.endX-road.x,road.endY-road.y)
+  const count=length>155?3:2, marks=[]
+  for(let i=0;i<count;i++){
+    const center=(i+.5)/count
+    for(const offset of [0,-.06,.06,-.12,.12]){
+      const t=center+offset
+      if(t<.12 || t>.88)continue
+      const [x,y]=road.sample(t)
+      if(obstacles.some(zone=>overlap(box(x,y,11,11),zone)>0))continue
+      const [ax,ay]=road.sample(t-.015), [bx,by]=road.sample(t+.015)
+      const angle=Math.atan2(by-ay,bx-ax)*180/Math.PI
+      marks.push(`<path class="world-lane-arrow" transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${angle.toFixed(1)})" d="m-3-3 5 3-5 3"/>`)
+      break
+    }
+  }
+  return marks.join('')
+}
+
+function roadPaint(road,driven) {
+  const bridge=road.bridges.map(({path})=>`<path class="world-span-gap" d="${path}"/><path class="world-span-rail" d="${path}"/>`).join('')
+  const trail=driven?`<path class="world-trail-glow" d="${road.path}"/>`:''
+  return `${trail}${bridge}<path class="world-curb" d="${road.path}"/><path class="world-asphalt" d="${road.path}"/><path class="world-dashes" d="${road.path}"/>${road.arrows}`
 }
 
 function roadTag(road,tick) {
@@ -139,7 +135,8 @@ function roadTag(road,tick) {
   const angle=Math.atan2(by-ay,bx-ax)*180/Math.PI
   const signal=edge.windows.length>0, isGreen=edge.windows.some(([a,b])=>a<=tick&&tick<b)
   const lamp=signal?`<g class="world-lamp ${isGreen?'is-green':''}" transform="translate(${-tag.w/2+6} 0)"><rect x="-3.6" y="-5.5" width="7.2" height="11" rx="3"/><circle class="red-light" cy="-2.3" r="1.6"/><circle class="green-light" cy="2.3" r="1.6"/></g>`:''
-  return `<g class="world-tag" transform="translate(${tag.x} ${tag.y})"><rect x="${-tag.w/2}" y="-8" width="${tag.w}" height="16" rx="6"/>${lamp}<text x="${signal?0:-4}" y="4">${edge.cost}</text><path class="world-arrow" transform="translate(${tag.w/2-6} 0) rotate(${angle})" d="m-1.8-3.1 3.6 3.1-3.6 3.1"/></g>`
+  const leader=tag.x!==tag.ax||tag.y!==tag.ay?`<path class="world-tag-leader" d="M${tag.ax-tag.x} ${tag.ay-tag.y}L0 0"/>`:''
+  return `<g class="world-tag" transform="translate(${tag.x} ${tag.y})">${leader}<rect x="${-tag.w/2}" y="-8" width="${tag.w}" height="16" rx="6"/>${lamp}<text x="${signal?0:-4}" y="4">${edge.cost}</text><path class="world-arrow" transform="translate(${tag.w/2-6} 0) rotate(${angle})" d="m-1.8-3.1 3.6 3.1-3.6 3.1"/></g>`
 }
 
 function stopMark(named,label,point,here,choice,busy) {
@@ -200,28 +197,32 @@ function courier(state,point,roads,feedback,waitIndex) {
 // redrawn on every action, while streets and reserved sign positions stay put.
 const cityLayouts=new WeakMap()
 
-function cityLayout(board,narrow) {
+function cityLayout(board,narrow,day) {
   let plans=cityLayouts.get(board)
-  if(!plans) {
-    plans={}
+  if(plans?.day!==day) {
+    plans={day}
     cityLayouts.set(board,plans)
   }
   const size=narrow?'compact':'wide'
   if(!plans[size]) {
-    const {points,width,height}=layout(board,narrow)
-    const roads=board.edges.map(edge=>roadGeometry(edge,points,narrow))
-    const signs=board.nodes.map(node=>{
+    const geometry=cityStreets(board,narrow,day)
+    const {points,width,height,roads}=geometry
+    const signs=[...board.nodes].sort().map(node=>{
       const roles=['origin','drop','recovery'].filter(role=>board.parcels.some(parcel=>parcel[role]===node))
       return {node,reserved:Math.max(staySignWidth,signWidth(node,roles.length))}
     })
     const labels=markerPositions(roads,points,width,height,signs)
-    plans[size]={points,width,height,roads,labels}
+    const obstacles=[...Object.values(labels).map(label=>label.rect),...roads.map(({tag})=>box(tag.x,tag.y,tag.w,17))]
+    for(const road of roads)for(const bridge of road.bridges)obstacles.push(box(...bridge.center,22,22))
+    for(const road of roads)road.arrows=directionMarks(road,obstacles)
+    const scenery=cityScenery({...geometry,labels})
+    plans[size]={points,width,height,roads,labels,scenery}
   }
   return plans[size]
 }
 
-function drawCity(board,state,actions,busy,feedback,narrow,names) {
-  const {points,width,height,roads,labels}=cityLayout(board,narrow)
+function drawCity(board,state,actions,busy,feedback,narrow,names,history,day) {
+  const {points,width,height,roads,labels,scenery}=cityLayout(board,narrow,day)
   const choices=new Map()
   const waitIndex=actions.findIndex(action=>action[0]==='wait')
   if(waitIndex>=0)choices.set(state.node,{index:waitIndex,cost:1})
@@ -229,12 +230,13 @@ function drawCity(board,state,actions,busy,feedback,narrow,names) {
     const {edge}=road
     const index=edge.src===state.node?actions.findIndex(a=>a[0]==='move' && a[1]===edge.dst):-1
     if(index>=0) choices.set(edge.dst,{index,cost:edge.cost})
-    const cls='world-road'+(index>=0?' is-open':'')
+    const driven=history.has(JSON.stringify([edge.src,edge.dst]))
+    const cls='world-road'+(index>=0?' is-open':'')+(driven?' is-traveled':'')
     const attrs=index>=0?` data-preview-action="${index}"`:''
-    const detail=esc(`${edge.src} to ${edge.dst}, ${edge.cost} ticks${edge.windows.length?', green at '+windowsText(edge):''}`)
-    return {index,bed:`<g class="${cls}"${attrs}><title>${detail}</title>${roadPaint(road)}</g>`,
+    const detail=esc(`${edge.src} to ${edge.dst}, ${edge.cost} ticks, one-way${driven?', driven':''}${edge.windows.length?', green at '+windowsText(edge):''}`)
+    return {index,bed:`<g class="${cls}" data-road-from="${esc(edge.src)}" data-road-to="${esc(edge.dst)}"${attrs}><title>${detail}</title>${roadPaint(road,driven)}</g>`,
       tag:`<g class="${cls}"${attrs}><title>${detail}</title>${roadTag(road,state.t)}</g>`}
-  }).sort((a,b)=>a.index-b.index)
+  })
   const signHits=busy?'':names.filter(name=>choices.has(name.node)).map(({node,w})=>{
     const [x,y]=points[node], {dx,dy}=labels[node]
     const width=node===state.node?Math.max(w,staySignWidth):w
@@ -246,18 +248,20 @@ function drawCity(board,state,actions,busy,feedback,narrow,names) {
   const stops=ordered.map(name=>stopMark(name,labels[name.node],points[name.node],name.node===state.node,choices.get(name.node),busy))
   const help=state.terminal?'Shift complete.':'Choose a highlighted stop to travel, or your van to stay for one tick.'
   return `<svg class="world-board world-${narrow?'compact':'wide'}" viewBox="0 0 ${width} ${height}" role="group" aria-label="City map. You are at ${esc(state.node)}. ${help}">
-    ${signHits}${streets.map(s=>s.bed).join('')}${streets.map(s=>s.tag).join('')}${stops.join('')}${courier(state,points[state.node],roads,feedback,waitIndex>=0&&!busy?waitIndex:undefined)}</svg>`
+    ${scenery}${signHits}${streets.map(s=>s.bed).join('')}${streets.map(s=>s.tag).join('')}${stops.join('')}${courier(state,points[state.node],roads,feedback,waitIndex>=0&&!busy?waitIndex:undefined)}</svg>`
 }
 
-export function streetMap(board,state,actions,busy=false,feedback=null) {
+export function streetMap(board,state,actions,busy=false,feedback=null,traveled=[],day='') {
+  const history=new Set(traveled.map(leg=>JSON.stringify(leg)))
   const names=board.nodes.map(node=>stopName(board,state,node))
   return '<div class="map-scroller city-map">'+
-    drawCity(board,state,actions,busy,feedback,false,names)+
-    drawCity(board,state,actions,busy,feedback,true,names)+'</div>'
+    drawCity(board,state,actions,busy,feedback,false,names,history,day)+
+    drawCity(board,state,actions,busy,feedback,true,names,history,day)+'</div>'
 }
 
-export function roadDetails(board) {
+export function roadDetails(board,traveled=[]) {
+  const history=new Set(traveled.map(leg=>JSON.stringify(leg)))
   return '<details id="streets"><summary>'+icon('road')+'Street list &amp; green departures</summary><ul class="street-list">'+board.edges.map(e=>
-    '<li><span>'+esc(e.src)+' → '+esc(e.dst)+'</span><b>'+e.cost+' ticks</b>'+(e.windows.length?'<small>Green at ticks '+esc(windowsText(e))+'</small>':'')+'</li>'
+    '<li><span>'+esc(e.src)+' → '+esc(e.dst)+(history.has(JSON.stringify([e.src,e.dst]))?' · Driven':'')+'</span><b>'+e.cost+' ticks</b>'+(e.windows.length?'<small>Green at ticks '+esc(windowsText(e))+'</small>':'')+'</li>'
   ).join('')+'</ul></details>'
 }

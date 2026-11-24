@@ -84,6 +84,11 @@ try {
   await page.getByRole('heading',{name:'Tutorial',exact:true}).waitFor();
   const short=[['move','Market'],['pick','B'],['move','Exchange'],['drop','A'],['move','Library'],['drop','B'],['finish']];
   const city=page.locator('.world-board:visible');
+  async function checkDriven(expected){
+    const actual=await city.locator('[data-road-from].is-traveled').evaluateAll(roads=>
+      roads.map(road=>[road.dataset.roadFrom,road.dataset.roadTo]));
+    assert.deepEqual(actual.sort(),expected.slice().sort(),'Only the confirmed directions are marked as driven');
+  }
   const places=page.getByRole('group',{name:'Where next?'});
   const marketCard=places.getByRole('button',{name:/Market/});
   const stayCard=places.getByRole('button',{name:/Stay here/i});
@@ -118,6 +123,7 @@ try {
   assert.equal(await page.locator('.trip-stop h2').innerText(),tutorial.start);
   assert.equal(await page.locator('[data-score]').getAttribute('data-score'),'0');
   assert.equal(await page.locator('.trip-slots').innerText(),cargo);
+  await checkDriven([]);
   const waited=applyAction(tutorial,applyAction(tutorial,initialState(tutorial),['wait']),['wait']);
   await page.emulateMedia({reducedMotion:'no-preference'});
   const market=city.getByRole('button',{name:/Market.*5 ticks/i});
@@ -142,6 +148,8 @@ try {
   assert.ok(traveled.start>1 && traveled.end>1 && traveled.parked<.5,'Van travels along the selected road and parks at the marked stop');
   assert.ok(await page.evaluate(()=>document.activeElement.matches('.world-stop[data-map-action]')),'Keyboard stays on available stops');
   const firstMove=applyAction(tutorial,waited,short[0]);
+  await checkDriven([['Depot','Market']]);
+  assert.equal(await city.getByRole('button',{name:/Depot/}).count(),0,'A one-way trip does not unlock the reverse trip');
   await page.setViewportSize(portrait);
   const loadBounds=await page.locator('.trip-action.is-pick').boundingBox();
   const mapBounds=await page.locator('.world-board:visible').boundingBox();
@@ -149,6 +157,7 @@ try {
   await shot('mobile-pickup');
   await page.emulateMedia({reducedMotion:'reduce'});
   const firstPickup=await drive(tutorial,firstMove,[short[1]]);
+  await checkDriven([['Depot','Market']]);
   assert.equal(await page.locator('.world-effect').count(),0);
   // At this width the junction keeps its screen position between the two taps.
   await page.setViewportSize({width:1230,height:850});
@@ -171,6 +180,7 @@ try {
   await drive(tutorial,applyAction(tutorial,unloaded,short[4]),short.slice(5));
   await page.locator('#route-review summary').click();
   assert.equal(await city.getByRole('button').count(),0,'Completed map is view-only');
+  await checkDriven([['Depot','Market'],['Market','Exchange'],['Exchange','Library']]);
   assert.equal((await (await context.request.get(origin+'/api/today')).json()).attempt,null);
 
   await page.locator('.receipt a[href="#daily"]').click();
@@ -194,6 +204,7 @@ try {
     assert.equal(await page.locator('[data-ticks-left]').getAttribute('data-ticks-left'),String(board.H));
     assert.equal(await page.locator('.world-courier animateMotion').count(),0);
     assert.equal(await page.locator('.trip-stop h2').innerText(),board.start);
+    await checkDriven([]);
   } finally {release();}
   let state=applyAction(board,initialState(board),witness.route[0]);
   await page.waitForFunction(left=>document.querySelector('[data-ticks-left]')?.dataset.ticksLeft===String(left),board.H-state.t);
@@ -201,17 +212,21 @@ try {
   await page.reload();
   await page.getByRole('heading',{name:'Ranked shift',exact:true}).waitFor();
   assert.equal(await page.locator('[data-ticks-left]').getAttribute('data-ticks-left'),String(board.H-state.t));
+  const firstLeg=witness.route[0][0]==='move'?[[board.start,state.node]]:[];
+  await checkDriven(firstLeg);
   await page.route(filter,route=>route.fulfill({status:503,json:{error:'Dispatch temporarily unavailable.'}}),{times:1});
   await page.locator('button.is-wait').click();
   await page.getByRole('alert').getByText(/confirmed position is shown/).waitFor();
   assert.equal(await page.locator('[data-ticks-left]').getAttribute('data-ticks-left'),String(board.H-state.t));
   assert.equal(await page.locator('.trip-stop h2').innerText(),state.node);
+  await checkDriven(firstLeg);
   const stop=witness.route.findIndex(a=>a[0]==='drop')+1;
   state=await drive(board,state,witness.route.slice(1,stop));
   await drive(board,state,[['finish']]);
   const official=score(board,state);
   await page.getByRole('link',{name:'Try another route'}).click();
   await page.getByRole('heading',{name:'Practice shift',exact:true}).waitFor();
+  await checkDriven([]);
   await drive(board,initialState(board),witness.route);
   assert.ok(witness.optimum>official);
   const standings=await (await context.request.get(origin+'/api/days/'+day+'/standings')).json();
@@ -238,7 +253,7 @@ try {
   await shot('standings-mobile'); await noOverflow();
 
   assert.deepEqual(errors,[]);
-  console.log('Browser passed. Tutorial 200, ranked '+official+', practice '+witness.optimum+', touch and keyboard, 280–1230px layouts, confirmed move after reload, archive and published remix.');
+  console.log('Browser passed. Tutorial 200, ranked '+official+', practice '+witness.optimum+', touch and keyboard, 280–1230px layouts, confirmed road history on reload, archive and published remix.');
 } finally {
   await browser?.close();
   await new Promise(resolve=>server.close(resolve));

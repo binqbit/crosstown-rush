@@ -6,6 +6,10 @@ Is it worth using the van’s last free slot on the package in front of you? In 
 
 You start at tick 0 with two cargo slots, one package aboard and zero points. Each road shows its direction and travel cost. Highlighted signs mark the stops you can reach this turn. Each package shows where to collect it, its delivery address and payment, and any alternative address that accepts it for less.
 
+The day's street connections determine where the stops sit and how the streets curve between them. Buildings, courtyards and trees are placed around that network. Everyone gets the same city for the date. A smaller screen gets a layout that fits the same stops and connections. A remix keeps the original city's geography when it changes the timing of a road or the pickup addresses.
+
+Follow the arrowheads from one stop to the next. After a confirmed trip the street keeps a trail in the direction you drove. If both directions exist, each has its own markings. Loading, delivering and waiting leave the trail as it was. Resuming a ranked shift restores the route you actually drove.
+
 | Action | What happens |
 | --- | --- |
 | Drive | Choose a connected stop by name, on the map or in the list of destinations. The van takes the one-way road to that stop and spends its travel cost. At a signaled crossing you must depart on a listed green tick. Once you leave, you can finish crossing even if the light turns red. |

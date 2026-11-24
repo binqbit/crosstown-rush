@@ -66,8 +66,9 @@ function publicEntry(pack, day) {
   return { day, board: pack.board, difficulty: pack.difficulty };
 }
 function attemptView(pack, day, log, sequence = log.actions.length) {
-  const state = sequence === log.actions.length ? log.state : replay(pack.board, log.actions.slice(0, sequence));
-  return { ...publicEntry(pack, day), sequence, state, points: score(pack.board, state) };
+  const actions = log.actions.slice(0, sequence);
+  const state = sequence === log.actions.length ? log.state : replay(pack.board, actions);
+  return { ...publicEntry(pack, day), sequence, actions, state, points: score(pack.board, state) };
 }
 function publicBonus(record) {
   return { id: record.id, label: record.label, author: record.author };

@@ -87,23 +87,27 @@ function saveLocal() {
   if(!run||run.mode==='ranked')return
   try{sessionStorage.setItem(localKey(),JSON.stringify(run.actions))}catch{/* Browser storage is optional for practice. */}
 }
+function restoreRoute(board,actions) {
+  let state=initialState(board)
+  const log=[]
+  for(const action of actions){
+    const previous=state
+    state=applyAction(board,previous,action)
+    log.push(describe(board,previous,action)[0])
+  }
+  return {state,actions,log}
+}
 function makeLocal(board,mode,day='',editId='',editLabel='') {
-  const state=initialState(board)
-  const trial={board,mode,day,editId,editLabel,state,actions:[],log:[]}
+  const trial={board,mode,day,editId,editLabel}
   try{
     const stored=JSON.parse(sessionStorage.getItem(localKey())||'[]')
-    if(Array.isArray(stored)&&stored.length<=board.H+1){
-      for(const a of stored) {
-        const text=describe(board,trial.state,a)[0]
-        trial.state=applyAction(board,trial.state,a)
-        trial.actions.push(a);trial.log.push(text)
-      }
-    }
-  } catch {trial.state=state;trial.actions=[];trial.log=[]}
-  return trial
+    if(Array.isArray(stored)&&stored.length<=board.H+1)return {...trial,...restoreRoute(board,stored)}
+  } catch { /* An invalid local save starts a new practice run. */ }
+  return {...trial,...restoreRoute(board,[])}
 }
-function makeRanked(data,log=[]) {
-  return {mode:'ranked',day:data.day,board:data.board,state:data.state,sequence:data.sequence,log,actions:[]}
+function makeRanked(data) {
+  const {board,actions,day,state,sequence}=data
+  return {mode:'ranked',day,board,state,sequence,actions,log:restoreRoute(board,actions).log}
 }
 
 const controls = '[data-action], [data-map-action]'
@@ -251,6 +255,7 @@ async function takeAction(action,focus) {
       if(token!==revision)return
       run.state=latest.state
       run.sequence=latest.sequence
+      run.actions=latest.actions
       run.log.push(text)
       if(today)today.attempt={sequence:latest.sequence,terminal:latest.state.terminal,points:latest.points}
     }else{
@@ -269,7 +274,7 @@ async function takeAction(action,focus) {
         const synced=await api(dayKey(run.day)+'/start',{})
         if(token!==revision)return
         const advanced=synced.sequence!==run.sequence
-        run=makeRanked(synced,advanced?[]:run.log)
+        run=makeRanked(synced)
         if(today)today.attempt={sequence:synced.sequence,terminal:synced.state.terminal,points:synced.points}
         notice=advanced?'Your latest confirmed position has been restored.':notice+' Your confirmed position is shown.'
       }catch(syncError){

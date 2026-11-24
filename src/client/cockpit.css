@@ -81,6 +81,7 @@
 .trip-key .icon { width: 13px; height: 13px; }
 .trip-key .key-van .icon { color: var(--trip-red); }
 .trip-key .key-open { display: inline-block; height: 9px; width: 15px; border-radius: 3px; background: #185c51; }
+.trip-key .key-driven { width: 17px; height: 6px; border-block: 1px solid #874618; background: repeating-linear-gradient(to right, #e8a24e 0 5px, #fff1cb 5px 8px); }
 .trip-signal { gap: 7px; padding: 8px 12px; border-top: 1px dashed var(--trip-line); font-size: .73rem; line-height: 1.3; }
 .trip-signal b { font-weight: 700; }
 .trip-signal > span { margin-left: auto; color: var(--trip-muted); text-align: right; }

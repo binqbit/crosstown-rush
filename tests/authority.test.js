@@ -55,9 +55,11 @@ test('only explicit authenticated start exposes today, retry or parallel starts 
   assert.deepEqual(first, resumed);
   assert.deepEqual(first.board,board);
   assert.equal(first.sequence,0);
+  assert.deepEqual(first.actions,[]);
   assert.ok(!Object.hasOwn(first, 'edits'));
   const body = { sequence:0,action:local[0] };
   const before = await call('POST',url('action'),body);
+  assert.deepEqual(before.actions,local.slice(0,1));
   const durable = createLocalStore(filename);
   try {
     const separate = createService(durable,{ getPrepared:schedule,now });
@@ -70,6 +72,8 @@ test('only explicit authenticated start exposes today, retry or parallel starts 
   await assert.rejects(call('POST',url('action'),{ sequence:1,action:['wait'],points:999 }),error(400));
   const result = await complete(alice,local);
   assert.equal(result.points,200);
+  assert.deepEqual(result.actions,local);
+  assert.deepEqual((await call('POST',url('start'),{})).actions,local);
   const practice = await call('GET',url('practice'));
   assert.equal(score(practice.board,replay(practice.board,full)),300);
   assert.equal((await call('GET',url('standings'))).mine.points,200);
