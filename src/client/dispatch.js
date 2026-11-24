@@ -1,72 +1,124 @@
 import {btn,link,dateLabel,difficultyName,esc,icon} from './view.js'
 import cover from './assets/dispatch.webp'
+import './dispatch.css'
+
+const primary = 'button dispatch-button dispatch-primary'
+const secondary = 'button dispatch-button dispatch-secondary'
+const localDate = (day, options) => new Intl.DateTimeFormat('en-US', {timeZone:'UTC', ...options}).format(new Date(day+'T12:00:00Z'))
+
+function dateStamp(day) {
+  if (!day) return '<span class="dispatch-stamp no-date" aria-hidden="true">'+icon('calendar')+'</span>'
+  return '<span class="dispatch-stamp" aria-hidden="true"><small>'+localDate(day,{month:'short'})+'</small><strong>'+localDate(day,{day:'2-digit'})+'</strong></span>'
+}
+
+function dailyTicket(today) {
+  if (!today) return {
+    title:'Dispatch offline', message:'Try reconnecting, or drive the tutorial while dispatch is offline.',
+    actions:btn('retry','Reconnect',primary,'reset')+link('#tutorial','Learn to play',secondary,'book')
+  }
+  if (!today.open || !today.authenticated) return {
+    title:today.open?'Guest shift':'Daily shift unavailable',
+    message:today.open?'Sign in on Reddit to take your ranked shift. The tutorial and past shifts are open to everyone.':'Today’s map is unavailable. Drive the tutorial or choose a past shift from the archive.',
+    actions:link('#tutorial','Start tutorial',primary,'book')+link('#archive','Shift archive',secondary,'archive')
+  }
+  const ranked = today.attempt
+  if (ranked?.terminal) return {
+    title:'Ranked shift complete', message:'You banked '+ranked.points+' official points. Try a different route in practice.',
+    actions:link('#practice/'+today.day,'Play in practice',primary,'reset')+link('#standings/'+today.day,'Daily standings',secondary,'trophy')
+  }
+  return {
+    title:ranked?'Shift in progress':'Today’s ranked shift',
+    message:ranked?'Your last confirmed move is saved. Resume your route before midnight UTC.':'Starting uses your one ranked attempt for today. Finish before midnight UTC.',
+    actions:btn('start',ranked?'Resume ranked shift':'Start ranked shift',primary,'arrow')+link('#tutorial','Learn to play',secondary,'book')
+  }
+}
 
 export function home(today,notice) {
-  const ranked=today?.attempt
-  const primary=!today ? btn('retry','Reconnect','button primary','reset') :
-    !today.open||!today.authenticated ? link('#tutorial','Start tutorial','button primary','book') :
-    ranked?.terminal ? link('#practice/'+today.day,'Play in practice','button primary','reset') :
-    btn('start',ranked?'Resume ranked shift':'Start ranked shift','button primary','arrow')
-  const sub=!today?'Daily dispatch could not connect. You can still play the tutorial.':!today.open?'There is no prepared shift today. The tutorial and archived maps are available.':
-    !today.authenticated?'Sign in on Reddit for your ranked shift. You can play the tutorial and archived maps as a guest.':
-    ranked?.terminal?'Your official score is '+ranked.points+' points. Drive another route in practice or see how your shift ranks.':
-    ranked?'Your van is where you left it. Continue from your last confirmed move.':'Load two cargo slots, catch the green and deliver as much as you can. One city and one ranked attempt each day.'
-  return '<div class="page home"><div class="edition"><span>'+icon('calendar')+'Daily dispatch</span><span>'+esc(today?dateLabel(today.day):'Connection unavailable')+'</span></div>'+
-    (notice?'<div class="notice" role="alert">'+esc(notice)+'</div>':'')+
-    '<section class="hero"><div class="hero-copy"><div class="eyebrow"><i class="swatch"></i>Daily courier puzzle</div><h1>Crosstown<br><i>Rush</i></h1><p>'+esc(sub)+'</p><div class="hero-actions">'+primary+
-    (ranked?.terminal?link('#standings/'+today.day,'Daily standings','button secondary','trophy'):today?.open&&today.authenticated||!today?link('#tutorial','Learn to play','button secondary','book'):'')+'</div></div>'+
-    '<div class="poster"><img src="'+cover+'" alt="An orange delivery van drives past waterfront shops toward the Crosstown skyline." fetchpriority="high"></div></section>'+
-    '<section class="handbook"><div class="section-rule"><h2>Courier handbook</h2><span></span>'+link('#tutorial','Play tutorial','inline-link','arrow')+'</div><div class="lessons">'+
-    [['box','Pack the van','You start with one package on board. Keep a slot free when a better job lies ahead.'],['signal','Read the lights','Roads and stops cost ticks. Reading the map takes as long as you need.'],['trophy','Earn your place','Full and partial deliveries pay once. Your first shift sets your official score.']].map(([ic,title,text])=>'<article><div class="lesson-icon">'+icon(ic)+'</div><div><h3>'+title+'</h3><p>'+text+'</p></div></article>').join('')+'</div></section></div>'
+  const ticket = dailyTicket(today)
+  const tips = [
+    ['box','Two cargo slots','Start with one parcel aboard. Choose what fills the other slot.'],
+    ['clock','Time to think','Actions cost ticks. Reading the map costs nothing.'],
+    ['signal','Catch the green','At a traffic light, enter the crossing on a green tick.']
+  ]
+  return '<div class="dispatch-home">'+
+    (notice?'<p class="dispatch-notice" role="alert">'+esc(notice)+'</p>':'')+
+    '<section class="dispatch-stage" aria-labelledby="dispatch-title">'+
+    '<div class="dispatch-scene"><img class="dispatch-art" src="'+cover+'" alt="" fetchpriority="high">'+
+    '<div class="dispatch-billing"><p class="dispatch-kicker"><span></span>Daily courier puzzle</p>'+
+    '<h1 id="dispatch-title" class="dispatch-title">Crosstown <em>Rush</em></h1>'+
+    '<p class="dispatch-goal">Deliver parcels and score before your shift ends.</p></div></div>'+
+    '<div class="dispatch-ticket"><div class="dispatch-ticket-info">'+dateStamp(today?.day)+
+    '<div class="dispatch-ticket-copy">'+(today?'<p class="dispatch-dateline"><time datetime="'+esc(today.day)+'">'+esc(dateLabel(today.day))+'</time>'+(today.open&&today.difficulty?' <span>· '+esc(difficultyName(today.difficulty))+'</span>':'')+'</p>':'')+
+    '<h2>'+ticket.title+'</h2><p>'+esc(ticket.message)+'</p></div></div>'+
+    '<div class="dispatch-actions">'+ticket.actions+'</div></div></section>'+
+    '<ul class="dispatch-tips" aria-label="How to play">'+tips.map(([mark,title,body])=>
+      '<li><span class="dispatch-tip-icon">'+icon(mark)+'</span><div><h2>'+title+'</h2><p>'+body+'</p></div></li>').join('')+
+    '</ul></div>'
 }
 
 export function heading(title,caption,ic) {
-  return '<div class="section-title"><div><div class="eyebrow">'+icon(ic)+esc(caption)+'</div><h1>'+esc(title)+'</h1></div></div>'
+  return '<header class="ledger-heading"><span class="ledger-emblem" aria-hidden="true">'+icon(ic)+'</span><div><p class="ledger-caption">'+esc(caption)+'</p><h1>'+esc(title)+'</h1></div></header>'
+}
+
+function panel(title, extras, body) {
+  return '<section class="ledger-panel"><header><h2>'+title+'</h2>'+extras+'</header>'+body+'</section>'
+}
+
+function empty(mark,title,description,action='') {
+  return '<div class="ledger-empty">'+icon(mark)+'<h3>'+title+'</h3><p>'+description+'</p>'+action+'</div>'
 }
 
 export function table(data) {
-  if(!data.rows.length) return '<div class="empty">'+icon('trophy')+'<h3>No ranked shifts yet</h3><p>Completed official runs appear here.</p></div>'
-  return '<table class="scores"><thead><tr><th scope="col">Place</th><th scope="col">Courier</th><th scope="col">Points</th></tr></thead><tbody>'+
-    data.rows.map(row=>'<tr><td>'+row.rank+'</td><td>'+esc(row.name)+'</td><td>'+row.points+'</td></tr>').join('')+'</tbody></table>'
+  if (!data.rows.length) return data.total
+    ? empty('trophy','No scores on this page','Use the page controls to see the ranked couriers.')
+    : empty('trophy','No ranked shifts yet','The first courier to finish will appear here.')
+  return '<table class="ledger-scores"><thead><tr><th scope="col">Place</th><th scope="col">Courier</th><th scope="col">Points</th></tr></thead><tbody>'+
+    data.rows.map(row=>'<tr><td><span class="ledger-rank rank-'+(row.rank<4?row.rank:'other')+'">'+esc(row.rank)+'</span></td><td>'+esc(row.name)+'</td><td>'+esc(row.points)+'</td></tr>').join('')+'</tbody></table>'
 }
 
 export function pages(data,href,size) {
-  if(data.total<=size) return ''
   const from=data.offset
-  return '<nav class="pages" aria-label="Results pages">'+
-    (from?link(href(Math.max(0,from-size)),'Previous','button outline','left'):'')+
-    '<span>'+(from+1)+'–'+Math.min(from+size,data.total)+' of '+data.total+'</span>'+
-    (from+size<data.total?link(href(from+size),'Next','button outline','arrow'):'')+'</nav>'
+  if (!data.total || (data.total<=size && !from)) return ''
+  const lastPage=Math.floor((data.total-1)/size)*size
+  return '<nav class="ledger-pages" aria-label="Results pages">'+
+    (from?link(href(Math.min(lastPage,Math.max(0,from-size))),'Previous',secondary,'left'):'')+
+    '<span>'+(from>=data.total?'End of list':(from+1)+'–'+Math.min(from+size,data.total)+' of '+data.total)+'</span>'+
+    (from+size<data.total?link(href(from+size),'Next',secondary,'arrow'):'')+'</nav>'
 }
 
 function provisional() {
-  return '<div class="verification">'+icon('clock')+'<span><b>Verifying final results</b><br>On-time finishes are being checked. Remix invitations unlock when verification ends.</span>'+btn('retry','Refresh','button outline','reset')+'</div>'
+  return '<div class="ledger-status">'+icon('clock')+'<div><strong>Verifying final results</strong><p>Remix invitations open once all on-time finishes are checked.</p></div>'+btn('retry','Refresh',secondary,'reset')+'</div>'
 }
 
 export function standings(day,data,today) {
-  return '<div class="page read-page">'+heading('Daily standings',dateLabel(day),'trophy')+
+  return '<div class="dispatch-ledger">'+heading('Daily standings',dateLabel(day),'trophy')+
     (day<today&&!data.final?provisional():'')+
-    (data.mine?'<div class="your-result">'+icon('flag')+'<b>Your shift</b><span>Place '+data.mine.rank+' · '+data.mine.points+' points</span></div>':'')+
-    '<section class="pane"><div class="pane-head"><h2>Ranked couriers</h2><span>'+data.total+' '+(data.total===1?'result':'results')+'</span></div>'+table(data)+pages(data,offset=>'#standings/'+day+'/'+offset,25)+'</section>'+
-    '<p class="footnote">Equal points share a place. Each courier’s first shift counts once.</p></div>'
+    (data.mine?'<aside class="ledger-personal">'+icon('flag')+'<div><p>Your shift</p><strong>Place '+data.mine.rank+' · '+data.mine.points+' points</strong></div></aside>':'')+
+    panel('Ranked couriers','<span>'+data.total+' '+(data.total===1?'result':'results')+'</span>',table(data)+pages(data,offset=>'#standings/'+day+'/'+offset,25))+
+    '<p class="ledger-note">'+icon('trophy')+'Equal points share a place. Only your first shift counts.</p></div>'
 }
 
 export function archive(data) {
-  return '<div class="page read-page">'+heading('Shift archive','Past dispatches','archive')+
-    '<section class="pane"><div class="pane-head"><h2>Closed shifts</h2><span>'+data.total+' '+(data.total===1?'day':'days')+'</span></div>'+
-    (!data.days.length?'<div class="empty">'+icon('archive')+'<h3>The archive opens after the first daily closes</h3><p>Come back to replay that city and see its final standings.</p>'+link('#daily','Today’s dispatch','button outline','arrow')+'</div>':
-    '<div class="archive-list">'+data.days.map(d=>'<a href="#archive/'+esc(d.day)+'"><div><strong>'+esc(dateLabel(d.day,true))+'</strong><small>'+esc(difficultyName(d.difficulty))+' shift</small></div>'+icon('arrow')+'</a>').join('')+'</div>')+
-    pages(data,offset=>'#archive/page/'+offset,20)+'</section></div>'
+  const body = data.days.length?'<div class="ledger-list">'+data.days.map(d=>
+    '<a href="#archive/'+esc(d.day)+'">'+dateStamp(d.day)+'<div><strong>'+esc(dateLabel(d.day,true))+'</strong><small>'+esc(difficultyName(d.difficulty))+' shift</small></div>'+icon('arrow')+'</a>').join('')+'</div>':
+    data.total?empty('archive','No shifts on this page','Use the page controls to visit earlier shifts.'):
+      empty('archive','No archived shifts yet','Once a daily closes, you can replay its city and explore its remixes here.',link('#daily','Today’s dispatch',secondary,'arrow'))
+  return '<div class="dispatch-ledger">'+heading('Shift archive','Past dispatches','archive')+
+    panel('Closed shifts','<span>'+data.total+' '+(data.total===1?'day':'days')+'</span>',body+pages(data,offset=>'#archive/page/'+offset,20))+'</div>'
 }
 
 export function archiveDay(day,remixes) {
-  return '<div class="page read-page">'+link('#archive','All past shifts','inline-link','left')+
+  const choices=remixes.eligible && remixes.edits.length
+  const remixed=remixes.items.length?'<div class="ledger-list">'+remixes.items.map(item=>
+    '<a href="#bonus/'+esc(day)+'/'+encodeURIComponent(item.id)+'"><span class="ledger-list-icon">'+icon('road')+'</span><div><strong>'+esc(item.label)+'</strong><small>By '+esc(item.author)+'</small></div>'+icon('arrow')+'</a>').join('')+'</div>':
+    '<p class="ledger-description">'+(remixes.total?'No bonus maps on this page.':'No remixes have been published for this city yet.')+'</p>'
+  const edits=choices?'<p class="ledger-description">Your top-three finish earned you a remix. Choose one change, drive your route and publish it for other couriers.</p><div class="ledger-list">'+remixes.edits.map(e=>
+    '<a href="#author/'+esc(day)+'/'+encodeURIComponent(e.id)+'"><span class="ledger-list-icon">'+icon('layers')+'</span><strong>'+esc(e.label)+'</strong>'+icon('arrow')+'</a>').join('')+'</div>':''
+  return '<div class="dispatch-ledger">'+link('#archive','All past shifts','ledger-back','left')+
     heading('Archived shift',dateLabel(day),'archive')+
-    '<section class="archive-hero"><div><h2>Original city</h2><p>Drive the map as it opened on this date.'+(remixes.final?' Its official results are final.':'')+'</p></div><div>'+
-    link('#practice/'+day,'Play original','button primary','arrow')+link('#standings/'+day,remixes.final?'Final standings':'View standings','button outline','trophy')+'</div></section>'+
-    (!remixes.final?provisional():'')+
-    '<section class="pane"><div class="pane-head"><h2>'+icon('layers')+'Winner’s remixes</h2></div>'+
-    (remixes.items.length?'<div class="archive-list">'+remixes.items.map(item=>'<a href="#bonus/'+esc(day)+'/'+encodeURIComponent(item.id)+'"><div><strong>'+esc(item.label)+'</strong><small>By '+esc(item.author)+'</small></div>'+icon('arrow')+'</a>').join('')+'</div>':
-    '<div class="empty compact"><p>No bonus maps on this page.</p></div>')+pages(remixes,offset=>'#archive/'+day+'/'+offset,25)+'</section>'+
-    (remixes.eligible&&remixes.edits.length?'<section class="pane workshop"><div class="pane-head"><h2>'+icon('layers')+'Make your remix</h2></div><p>Your top-three finish gives you one edit. Choose a change, play it through and publish your route with the new map.</p><div class="archive-list">'+remixes.edits.map(e=>'<a href="#author/'+esc(day)+'/'+encodeURIComponent(e.id)+'"><strong>'+esc(e.label)+'</strong>'+icon('arrow')+'</a>').join('')+'</div></section>':'')+'</div>'
+    '<section class="ledger-original"><div><h2>Original city</h2><p>Drive this daily map again in practice.</p></div><div class="ledger-actions">'+
+      link('#practice/'+day,'Play original',primary,'arrow')+link('#standings/'+day,remixes.final?'Final standings':'View standings',secondary,'trophy')+'</div></section>'+
+    (remixes.final?'':provisional())+
+    panel('Winner’s remixes','<span>'+remixes.total+' '+(remixes.total===1?'map':'maps')+'</span>',remixed+pages(remixes,offset=>'#archive/'+day+'/'+offset,25))+
+    (choices?panel('Make your remix','',edits):'')+'</div>'
 }
