@@ -1,0 +1,37 @@
+# Preparing daily maps
+
+The checked-in sample runs locally on a clean checkout. It covers November 23 through December 25, 2026 UTC. A Reddit installation serving ranked play needs its own unpublished catalog. Publishing the sample's seeds and route certificates makes those puzzles suitable for development and reproducing tests.
+
+## Prepare a ranked calendar
+
+From the repository root, use Python 3.11 or newer on Linux or macOS. The preparation tools use the standard library. Supply the intended first UTC day when starting an empty calendar.
+
+```sh
+python3 scripts/prepare-calendar.py --private --start 2026-11-23 --days 33
+python3 scripts/prepare-calendar.py --private --check
+CROSSTOWN_VERIFY_CATALOG=.local/ranked/season.json node --test tests/calendar.test.js
+```
+
+The first command creates an owner-readable 32-byte random key at `.local/ranked/seed.key` and a server-only catalog at `.local/ranked/season.json`. The catalog includes a fingerprint of the key and a route certificate for each map. The seed key stays with the operator. Back up both files privately. A clean rebuild of the same dates with the same key and history produces the same catalog. A separate installation can use a copy of the prepared catalog to reproduce the same worldwide daily.
+
+To add dates, run `python3 scripts/prepare-calendar.py --private --days 30`, verify the output again and rebuild the Reddit server bundle with that catalog. Existing dates retain their maps. Preparing an overlapping date range skips the days already present. A gap or a conflicting concurrent extension produces an error. Preparation writes the complete checked batch atomically. Outside prepared dates, the game can still offer the tutorial and previously opened archives.
+
+## Reproduce the public sample
+
+```sh
+python3 scripts/prepare-calendar.py --start 2026-11-23 --days 33 --output /tmp/crosstown-sample.json
+cmp src/content/season.json /tmp/crosstown-sample.json
+python3 scripts/prepare-calendar.py --check
+python3 tests/test_preparation.py
+node --test tests/calendar.test.js tests/rules.test.js
+```
+
+Choose an empty output path for a full regeneration. Changing `--workers` controls preparation speed. Selection always respects candidate index order.
+
+## What gets checked
+
+The compiler assembles a street layout and certifies it against the action rules, cargo capacity, posted green departures and shift limit. It computes the maximum score, checks each primary address, finds a profitable alternative and a path to partial delivery, and compares simple courier strategies with optimal play. It also checks alternate actions on an optimal route for zero-score traps. Cases whose exact search exhausts its budget are excluded.
+
+The current weekly rotation uses introductory maps on Monday, Wednesday and Saturday, regular maps on Tuesday, Friday and Sunday, and a challenge on Thursday. The compiler tests up to 128 dated candidates in order for each of the primary and reserve slots. If that stream is exhausted, it searches an independently seeded stock of up to 1,024 candidates of the same difficulty. This stock is fixed for the calendar month and the slot. Both maps for a day are screened against both maps from earlier dates, with 30 days for mechanical duplicates and seven for repeated play patterns. An exhausted slot is recorded as unavailable. A qualified reserve can cover its date. If both slots are empty, the game skips that day and preparation continues with the next. An interrupted or invalid write leaves the earlier catalog intact.
+
+Each selected map must admit at least one certified remix. The compiler enumerates the allowed changes to a road duration, green window or pair of pickup sites. It keeps each distinct change that passes the playability checks and displaces the demonstrated best route even after adjusting its waits. The game server receives only those choices. The player who proposes a remix demonstrates a route themselves. The JavaScript calendar test separately explores all reachable states on every selected primary, reserve and bonus map and compares their best scores with the Python certificates.
