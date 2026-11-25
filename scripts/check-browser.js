@@ -80,7 +80,7 @@ try {
   await page.goto(origin);
   await page.locator('[data-do="start"]').waitFor();
   await shot('dispatch'); await noOverflow();
-  await page.getByRole('link',{name:'Learn to play'}).click();
+  await page.locator('.dispatch-job').getByRole('link',{name:'Play tutorial'}).click();
   await page.getByRole('heading',{name:'Tutorial',exact:true}).waitFor();
   const short=[['move','Market'],['pick','B'],['move','Exchange'],['drop','A'],['move','Library'],['drop','B'],['finish']];
   const city=page.locator('.world-board:visible');
@@ -190,6 +190,7 @@ try {
   assert.equal((await (await context.request.get(origin+'/api/today')).json()).attempt,null);
 
   await page.locator('.receipt a[href="#daily"]').click();
+  await page.locator('.dispatch-job [data-do="start"]').waitFor();
   await page.setViewportSize(portrait);
   await page.locator('[data-do="start"]').waitFor(); await shot('dispatch-mobile'); await noOverflow();
   await page.locator('[data-do="start"]').click();

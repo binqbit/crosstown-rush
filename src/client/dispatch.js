@@ -1,4 +1,5 @@
 import {btn,link,dateLabel,difficultyName,esc,icon} from './view.js'
+import {tutorial} from '../game/tutorial.js'
 import cover from './assets/dispatch.webp'
 import './dispatch.css'
 
@@ -11,49 +12,80 @@ function dateStamp(day) {
   return '<span class="dispatch-stamp" aria-hidden="true"><small>'+localDate(day,{month:'short'})+'</small><strong>'+localDate(day,{day:'2-digit'})+'</strong></span>'
 }
 
-function dailyTicket(today) {
+const trainingKey = 'crosstown/tutorial-delivered/v1'
+const rankedKey = 'crosstown/played-ranked/v1'
+let hasPlayed = false
+function rememberPlay(key) {
+  hasPlayed = true
+  try { localStorage.setItem(key,'1') } catch { /* The current session still remembers. */ }
+}
+export const rememberTutorialDelivery = () => rememberPlay(trainingKey)
+export const rememberRankedCourier = () => rememberPlay(rankedKey)
+function experiencedCourier() {
+  if (hasPlayed) return true
+  try { return localStorage.getItem(trainingKey)==='1' || localStorage.getItem(rankedKey)==='1' }
+  catch { return false }
+}
+
+function dailyTicket(today, featured) {
+  const style = featured ? primary : secondary
   if (!today) return {
-    title:'Dispatch offline', message:'Try reconnecting, or drive the tutorial while dispatch is offline.',
-    actions:btn('retry','Reconnect',primary,'reset')+link('#tutorial','Learn to play',secondary,'book')
+    title:'Dispatch offline', message:'Reconnect to open today’s city.',
+    actions:btn('retry','Reconnect',style,'reset')
   }
   if (!today.open || !today.authenticated) return {
-    title:today.open?'Guest shift':'Daily shift unavailable',
-    message:today.open?'Sign in on Reddit to take your ranked shift. The tutorial and past shifts are open to everyone.':'Today’s map is unavailable. Drive the tutorial or choose a past shift from the archive.',
-    actions:link('#tutorial','Start tutorial',primary,'book')+link('#archive','Shift archive',secondary,'archive')
+    title:today.open?'Today’s ranked shift':'Daily shift unavailable',
+    message:today.open?'Sign in on Reddit to play for a place in today’s standings.':'Explore a previous city while today’s shift is unavailable.',
+    actions:link('#archive','Explore the archive',style,'archive')
   }
   const ranked = today.attempt
   if (ranked?.terminal) return {
-    title:'Ranked shift complete', message:'You banked '+ranked.points+' official points. Try a different route in practice.',
-    actions:link('#practice/'+today.day,'Play in practice',primary,'reset')+link('#standings/'+today.day,'Daily standings',secondary,'trophy')
+    title:'Ranked shift complete', message:'You earned '+ranked.points+' official points. Replay today’s city to try a different route.',
+    actions:link('#practice/'+today.day,'Play in practice',style,'reset')+link('#standings/'+today.day,'Daily standings','dispatch-text-link','trophy')
   }
   return {
-    title:ranked?'Shift in progress':'Today’s ranked shift',
-    message:ranked?'Your last confirmed move is saved. Resume your route before midnight UTC.':'Starting uses your one ranked attempt for today. Finish before midnight UTC.',
-    actions:btn('start',ranked?'Resume ranked shift':'Start ranked shift',primary,'arrow')+link('#tutorial','Learn to play',secondary,'book')
+    title:ranked?'Your shift in progress':'Today’s ranked shift',
+    message:ranked?'Your last move is saved. Finish before midnight UTC.':'One ranked attempt today. Finish before midnight UTC.',
+    actions:btn('start',ranked?'Resume ranked shift':'Start ranked shift',style,'arrow')
   }
 }
 
+function lessonTicket(featured) {
+  if (!featured) return '<section class="dispatch-stub" aria-labelledby="lesson-title">'+
+    '<span class="dispatch-stub-icon" aria-hidden="true">'+icon('book')+'</span>'+
+    '<div class="dispatch-ticket-copy"><h2 id="lesson-title">Driving lesson</h2><p>Practice deliveries on a separate map.</p></div>'+
+    link('#tutorial','Play tutorial',secondary,'arrow')+'</section>'
+  const parcel = tutorial.parcels[0]
+  return '<section class="dispatch-job" aria-labelledby="lesson-title">'+
+    '<p class="dispatch-section-label">'+icon('box')+'Driving lesson</p>'+
+    '<h2 id="lesson-title">Make your first delivery</h2>'+
+    '<p class="dispatch-job-copy">Your first parcel is already in the van. Follow the road to its address, then unload to earn points.</p>'+
+    '<ol class="dispatch-route" aria-label="Tutorial delivery route">'+
+      '<li><span class="dispatch-route-mark">'+icon('van')+'</span><span><b>'+esc(tutorial.start)+'</b><small>Start here</small></span></li>'+
+      '<li><span class="dispatch-route-mark">'+icon('pin')+'</span><span><b>Market</b><small>Drive through</small></span></li>'+
+      '<li><span class="dispatch-route-mark">'+icon('flag')+'</span><span><b>'+esc(parcel.drop)+'</b><small>Unload · '+parcel.value+' pts</small></span></li></ol>'+
+    '<div class="dispatch-job-actions">'+link('#tutorial','Play tutorial',primary,'arrow')+
+      '<span>Your ranked attempt stays available.</span></div></section>'
+}
+
+function rankedTicket(today, featured) {
+  const ticket = dailyTicket(today,featured)
+  const date = today ? '<p class="dispatch-dateline"><time datetime="'+esc(today.day)+'">'+esc(dateLabel(today.day,false))+'</time>'+
+    (today.open&&today.difficulty?' <span>· '+esc(difficultyName(today.difficulty))+'</span>':'')+'</p>' : ''
+  return '<section class="'+(featured?'dispatch-job is-ranked':'dispatch-stub')+'" aria-labelledby="ranked-title">'+
+    (featured?'':dateStamp(today?.day))+'<div class="dispatch-ticket-copy">'+date+'<h2 id="ranked-title">'+ticket.title+'</h2>'+
+    '<p>'+esc(ticket.message)+'</p></div><div class="dispatch-rank-actions">'+ticket.actions+'</div></section>'
+}
+
 export function home(today,notice) {
-  const ticket = dailyTicket(today)
-  const tips = [
-    ['box','Two cargo slots','Start with one parcel aboard. Choose what fills the other slot.'],
-    ['pin','Choose your next stop','Pick a place by name to drive there, or stay for one tick.'],
-    ['signal','Catch the green','At a traffic light, enter the crossing on a green tick.']
-  ]
+  const rankedFirst = today?.open && today.authenticated && (today.attempt || experiencedCourier())
   return '<div class="dispatch-home">'+
     (notice?'<p class="dispatch-notice" role="alert">'+esc(notice)+'</p>':'')+
-    '<section class="dispatch-stage" aria-labelledby="dispatch-title">'+
-    '<div class="dispatch-scene"><img class="dispatch-art" src="'+cover+'" alt="" fetchpriority="high">'+
+    '<div class="dispatch-stage"><div class="dispatch-scene"><img class="dispatch-art" src="'+cover+'" alt="" fetchpriority="high">'+
     '<div class="dispatch-billing"><p class="dispatch-kicker"><span></span>Daily courier puzzle</p>'+
     '<h1 id="dispatch-title" class="dispatch-title">Crosstown <em>Rush</em></h1>'+
-    '<p class="dispatch-goal">Deliver parcels and score before your shift ends.</p></div></div>'+
-    '<div class="dispatch-ticket"><div class="dispatch-ticket-info">'+dateStamp(today?.day)+
-    '<div class="dispatch-ticket-copy">'+(today?'<p class="dispatch-dateline"><time datetime="'+esc(today.day)+'">'+esc(dateLabel(today.day))+'</time>'+(today.open&&today.difficulty?' <span>· '+esc(difficultyName(today.difficulty))+'</span>':'')+'</p>':'')+
-    '<h2>'+ticket.title+'</h2><p>'+esc(ticket.message)+'</p></div></div>'+
-    '<div class="dispatch-actions">'+ticket.actions+'</div></div></section>'+
-    '<ul class="dispatch-tips" aria-label="How to play">'+tips.map(([mark,title,body])=>
-      '<li><span class="dispatch-tip-icon">'+icon(mark)+'</span><div><h2>'+title+'</h2><p>'+body+'</p></div></li>').join('')+
-    '</ul></div>'
+    '<p class="dispatch-goal">Deliver parcels for points. The clock advances when you act.</p></div></div>'+
+    '<div class="dispatch-orders">'+(rankedFirst?rankedTicket(today,true)+lessonTicket(false):lessonTicket(true)+rankedTicket(today,false))+'</div></div></div>'
 }
 
 export function heading(title,caption,ic) {

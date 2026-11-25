@@ -40,12 +40,12 @@ For a package with a recovery address, the generator picks 25–55% of its full 
 
 ## The package at the market
 
-On this example map, every full delivery pays 100. You start with a package for the depot. One more waits at the market for the nearby shops. At the depot, two packages are waiting for the far side of the bridge. A recovery stop on your side accepts either bridge package for 40.
+On the tutorial map, every full delivery pays 100. You leave Depot carrying A for Exchange. At Market, B is waiting for Library. Exchange has two more packages, C and D, for Harbor. If you miss the green from Bridge to Harbor, Shelter accepts either package for 40.
 
 | Your route | Last delivery | Shift score |
 | --- | --- | ---: |
-| Take the market package, unload the starter at the depot, then deliver to the shops. | Tick 30 | 100 + 100 = **200** |
-| Pass the market package, unload the starter and load both bridge packages. Reach the light at tick 25, cross and unload both together. | Tick 39 | 100 + 100 + 100 = **300** |
+| Pick up B at Market, unload A at Exchange, then deliver B to Library. | Tick 30 | 100 + 100 = **200** |
+| Pass B at Market. At Exchange, unload A and load C and D. Reach Bridge at tick 25, cross to Harbor and unload both together. | Tick 39 | 100 + 100 + 100 = **300** |
 | Take that same two-package route but spend two extra ticks waiting along the way. Reach the light at tick 27, after the last green departure at 26. Take the recovery road and unload both. | Tick 39 | 100 + 40 + 40 = **180** |
 
 The last two routes finish at exactly the same time. The 120-point difference comes entirely from where the two packages were delivered.

@@ -9,7 +9,7 @@ import {initialState,legalActions,applyAction,score} from '../game/rules.js'
 import {tutorial} from '../game/tutorial.js'
 import {esc,icon,btn,link} from './view.js'
 import {describe,shiftView} from './shift.js'
-import {home,heading,standings,archive,archiveDay} from './dispatch.js'
+import {home,heading,standings,archive,archiveDay,rememberTutorialDelivery,rememberRankedCourier} from './dispatch.js'
 
 const content=document.querySelector('#content')
 const announcer=document.querySelector('#announcement')
@@ -159,6 +159,7 @@ function drawShift({focus,feedback}={}) {
 
 async function navigate() {
   const token=++revision
+  const previousSection=route?.[0]
   route=readRoute()
   const [section,day,value]=route
   nav(section)
@@ -170,7 +171,13 @@ async function navigate() {
   content.innerHTML='<div class="page"><p class="loading">Opening dispatch…</p></div>'
   try {
     if(section==='tutorial') {
-      run=makeLocal(tutorial,'tutorial');drawShift()
+      run=makeLocal(tutorial,'tutorial')
+      if(score(tutorial,run.state)>0)rememberTutorialDelivery()
+      if(previousSection==='daily' && run.state.terminal){
+        Object.assign(run,restoreRoute(tutorial,[]))
+        saveLocal()
+      }
+      drawShift()
     } else if(section==='daily') {
       let issue=''
       try{const info=await api('today');if(token!==revision)return;today=info;scheduleDate()}catch(error){if(token!==revision)return; today=null;issue=networkMessage(error)}
@@ -191,7 +198,7 @@ async function navigate() {
       // The Start button consumes the attempt. A bookmark can only resume an existing one.
       if(day!==info.day||!info.attempt){go('#daily');return}
       const data=await api(dayKey(day)+'/start',{});if(token!==revision)return
-      run=makeRanked(data);drawShift()
+      run=makeRanked(data);rememberRankedCourier();drawShift()
     } else if(section==='practice') {
       const result=await api(dayKey(day)+'/practice');if(token!==revision)return
       run=makeLocal(result.board,section,day)
@@ -227,7 +234,7 @@ async function startRanked() {
     if(token!==revision)return
     today.attempt={sequence:result.sequence,terminal:result.state.terminal,points:result.points}
     history.pushState(null,'','#ranked/'+day)
-    route=readRoute();run=makeRanked(result);notice='';busy=false;drawShift()
+    route=readRoute();run=makeRanked(result);rememberRankedCourier();notice='';busy=false;drawShift()
     document.title='Ranked shift · Crosstown Rush';window.scrollTo(0,0);content.focus({preventScroll:true})
   }catch(error){
     if(token!==revision)return
@@ -266,6 +273,7 @@ async function takeAction(action,focus) {
     }
     const points=score(run.board,run.state)
     const gain=points-score(run.board,prev)
+    if(run.mode==='tutorial' && gain>0)rememberTutorialDelivery()
     feedback={action,from:prev,to:run.state,gain}
     announcer.textContent=text+'. '+(gain?'Earned '+gain+' points. ':'')+(run.state.terminal?'Shift complete.':'At '+run.state.node+'. '+(run.board.H-run.state.t)+' ticks left.')+' '+points+' points total.'
   } catch(error) {
