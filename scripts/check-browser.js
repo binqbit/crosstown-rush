@@ -81,7 +81,7 @@ try {
   await page.locator('[data-do="start"]').waitFor();
   await shot('dispatch'); await noOverflow();
   await page.locator('.dispatch-job').getByRole('link',{name:'Play tutorial'}).click();
-  await page.getByRole('heading',{name:'Tutorial',exact:true}).waitFor();
+  await page.getByRole('heading',{name:'Your first delivery',exact:true}).waitFor();
   const short=[['move','Market'],['pick','B'],['move','Exchange'],['drop','A'],['move','Library'],['drop','B'],['finish']];
   const city=page.locator('.world-board:visible');
   async function checkDriven(expected){
@@ -110,10 +110,24 @@ try {
     }
   }
   assert.match(await marketCard.innerText(),/5 ticks/i);
-  assert.match(await marketCard.innerText(),/Pickup B/i);
+  assert.match(await marketCard.innerText(),/Optional pickup · B for Library/i);
   assert.match(await stayCard.innerText(),/1 tick/i);
   const cargo=await page.locator('.trip-slots').innerText();
   const ticksLeft=page.locator('[data-ticks-left]');
+  const guide=page.getByRole('region',{name:'Route preview'});
+  const parcelA=page.locator('button[data-parcel="A"][data-kind="drop"]');
+  await parcelA.focus();
+  await parcelA.press('Enter');
+  assert.match(await guide.innerText(),/Depot.*Market.*Exchange/s);
+  assert.match(await guide.innerText(),/14 ticks to arrive.*1 tick to deliver/s);
+  assert.match(await marketCard.innerText(),/On your route to Exchange/);
+  assert.equal(await city.locator('[data-road-from].is-guided').count(),2);
+  assert.equal(await city.locator('.world-stop.is-guide-target .world-sign text').first().textContent(),'Exchange');
+  await checkDriven([]);
+  assert.equal(await ticksLeft.getAttribute('data-ticks-left'),String(tutorial.H));
+  await guide.getByRole('button',{name:'Close'}).press('Enter');
+  assert.ok(await parcelA.evaluate(el=>el===document.activeElement),'Closing the preview restores keyboard focus to the parcel');
+  assert.equal(await city.locator('.world-guideline').count(),0);
   const toll=await center(city.locator('.world-road.is-open .world-tag > rect').first());
   assert.ok(await page.evaluate(([x,y])=>Boolean(document.elementFromPoint(x,y)?.closest('.world-tag')),toll));
   await page.mouse.click(...toll);
@@ -180,17 +194,37 @@ try {
   assert.match(await libraryCard.innerText(),/13 ticks/i);
   assert.match(await libraryCard.innerText(),/Deliver B.*100 pts/i);
   assert.match(await places.getByRole('button',{name:/Bridge/}).innerText(),/8 ticks/i);
+  await parcelA.click();
+  assert.match(await guide.innerText(),/Deliver A here for 100 points/);
   const unloaded=await drive(tutorial,atExchange,[short[3]]);
+  assert.equal(await guide.count(),0);
+  await page.getByRole('link',{name:'Open daily dispatch'}).waitFor();
   await libraryCard.click();
   assert.equal(await page.locator('.trip-stop h2').innerText(),'Library');
   await drive(tutorial,applyAction(tutorial,unloaded,short[4]),short.slice(5));
-  await page.locator('#route-review summary').click();
+  await page.locator('#route-review > summary').click();
   assert.equal(await city.getByRole('button').count(),0,'Completed map is view-only');
   await checkDriven([['Depot','Market'],['Market','Exchange'],['Exchange','Library']]);
   assert.equal((await (await context.request.get(origin+'/api/today')).json()).attempt,null);
 
   await page.locator('.receipt a[href="#daily"]').click();
   await page.locator('.dispatch-job [data-do="start"]').waitFor();
+  await page.getByRole('link',{name:'Play tutorial'}).click();
+  assert.equal(await page.locator('.trip-stop h2').innerText(),tutorial.start,'Starting a completed tutorial from dispatch opens a fresh lesson');
+  const detour=[['move','Market'],['pick','B'],['move','Exchange'],['drop','A'],['pick','C'],['move','Bridge']];
+  const atBridge=await drive(tutorial,initialState(tutorial),detour);
+  const bAddress=page.locator('button[data-parcel="B"][data-kind="drop"]');
+  await bAddress.click();
+  assert.match(await guide.innerText(),/one-way streets from Bridge do not lead to Library/);
+  assert.equal(await city.locator('[data-road-from].is-guided').count(),0);
+  await page.locator('button[data-parcel="C"][data-kind="recovery"]').click();
+  assert.match(await guide.innerText(),/Bridge.*Shelter/s);
+  assert.equal(await city.locator('[data-road-from="Bridge"][data-road-to="Shelter"].is-guided').count(),1);
+  await drive(tutorial,atBridge,[['wait'],['wait']]);
+  await page.locator('button[data-parcel="C"][data-kind="drop"]').click();
+  assert.match(await guide.innerText(),/No route reaches this address in time to unload/);
+  await page.getByRole('link',{name:'Open daily dispatch'}).click();
+  assert.equal((await (await context.request.get(origin+'/api/today')).json()).attempt,null);
   await page.setViewportSize(portrait);
   await page.locator('[data-do="start"]').waitFor(); await shot('dispatch-mobile'); await noOverflow();
   await page.locator('[data-do="start"]').click();

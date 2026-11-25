@@ -71,7 +71,6 @@
 .world-stop:focus-visible { outline: none; }
 .world-stop:focus-visible .world-junction { stroke: #171f1d; stroke-width: 3; }
 .world-badge.is-pickup rect { fill: #ffbb6e; }
-.world-badge.is-delivery rect { fill: #abdbc9; }
 .world-badge.is-recovery rect { fill: #d3c9dd; }
 .world-badge path, .world-effect-icon { fill: none; stroke: #293d37; stroke-width: 1.7; }
 .world-courier { pointer-events: none; }
@@ -106,3 +105,14 @@
 .world-stop.is-preview .world-junction { stroke-width: 3; stroke: #fffce3; }
 .world-touch-stop, .world-van-hit { fill: transparent; pointer-events: visibleFill; }
 .enlarged .city-map { max-height: min(68svh, 640px); }
+
+/* Delivery addresses carry the same flag as the parcel ticket in the van. */
+.world-stop.is-dropoff:not(.is-open):not(.is-here) .world-sign-back { fill: #e6f4ff; stroke: #356380; stroke-width: 1.5; }
+.world-badge.is-delivery rect { fill: #c2e5ff; }
+.world-badge.is-delivery path { stroke: #174f79; }
+.world-guideline { fill: none; stroke: #245680; stroke-width: 3.4; stroke-dasharray: 7 6; pointer-events: none; }
+.world-stop.is-guide-target .world-sign-back { stroke: #195780; stroke-width: 2.7; }
+@media (forced-colors:active) {
+  .world-guideline { stroke: LinkText; }
+  .world-stop.is-guide-target .world-sign-back { stroke: Highlight; stroke-dasharray: 5 2; }
+}

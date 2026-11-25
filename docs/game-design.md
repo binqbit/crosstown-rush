@@ -10,6 +10,8 @@ The day's street connections determine where the stops sit and how the streets c
 
 Follow the arrowheads from one stop to the next. After a confirmed trip the street keeps a trail in the direction you drove. If both directions exist, each has its own markings. Loading, delivering and waiting leave the trail as it was. Resuming a ranked shift restores the route you actually drove.
 
+Tap a carried package’s main or alternate address to see the earliest route there from your current stop. A blue dashed line marks the streets. The route lists any waits for green and reserves one tick to unload. If you can no longer deliver there, the ticket explains why. The preview updates after each action and costs no ticks. You still decide where to drive and which jobs to take.
+
 | Action | What happens |
 | --- | --- |
 | Drive | Choose a connected stop by name, on the map or in the list of destinations. The van takes the one-way road to that stop and spends its travel cost. At a signaled crossing you must depart on a listed green tick. Once you leave, you can finish crossing even if the light turns red. |

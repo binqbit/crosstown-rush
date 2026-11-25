@@ -1,9 +1,10 @@
 import {CARRIED, DELIVERED, RECOVERED, WAITING, legalActions, score} from '../game/rules.js'
 import {btn, dateLabel, difficultyName, esc, icon, link} from './view.js'
 import {streetMap, roadDetails} from './map.js'
+import {streetNavigator} from '../game/streets.js'
 import './cockpit.css'
 
-const modes = {ranked:'Ranked shift', tutorial:'Tutorial', practice:'Practice shift', bonus:'Bonus remix', author:'Remix workshop'}
+const modes = {ranked:'Ranked shift', tutorial:'Your first delivery', practice:'Practice shift', bonus:'Bonus remix', author:'Remix workshop'}
 const statuses = ['At pickup', 'In the van', 'Delivered', 'Recovered']
 const ticks = n => n === 1 ? '1 tick' : n + ' ticks'
 const roadTo = (board, src, dst) => board.edges.find(e => e.src === src && e.dst === dst)
@@ -14,28 +15,70 @@ const usableWindow = (road, tick, horizon) => road.windows.find(([start, end]) =
   tick < end && Math.max(start, tick) + road.cost <= horizon)
 
 function lesson(board, state, actions) {
-  const {node, status, t} = state
-  if (actions.some(a => a[0] === 'drop')) return node === 'Exchange' && status[0] === CARRIED
-    ? 'Deliver A here for 100 points. Unloading takes one tick and frees its slot.'
-    : 'You have cargo for this stop. Choose a delivery to collect its payment. Unloading two together costs just one tick.'
+  const {node, t, status} = state
+  const drop = actions.find(a => a[0] === 'drop')
+  if (drop) {
+    const ids = drop.slice(1)
+    const payment = deliveryGain(board, node, ids)
+    return [ids.length > 1 ? 'Unload both together' : 'Collect your payment',
+      'Choose Deliver ' + ids.join(' + ') + ' to earn ' + payment + ' points in one tick.']
+  }
+
   const roads = actions.filter(a => a[0] === 'move').map(a => roadTo(board, node, a[1]))
-  if (!roads.length) return 'There is no reachable next stop on this tick. Stay here to advance the clock by one tick, or finish with your current score.'
-  if (roads.every(e => t + e.cost === board.H)) return 'Driving now uses your last ticks. Arriving on the final tick leaves no time to unload.'
-  if (node === 'Depot') return 'A is aboard for the Exchange. Choose Market to set off, or choose your van on the map to stay one tick.'
-  if (node === 'Market') {
-    if (status[1] === WAITING && t + roadTo(board, node, 'Exchange').cost + 1 === board.H) return 'Driving straight to the Exchange leaves one tick to deliver A. Picking up or waiting here would use that tick.'
-    return status[1] === WAITING ? 'B pays at the Library. Load it here or save your spare slot for the Exchange. Every road is one-way.'
-      : 'B is aboard. The Exchange takes A, and the Library takes B. Each delivery needs a tick after arrival.'
+  const canUnloadAfter = name => roads.some(e => e.dst === name && t + e.cost < board.H)
+  const finish = ['End your shift here', 'Choose Finish shift to see your deliveries and score.']
+  if (!roads.length) return actions.some(a => a[0] === 'pick')
+    ? ['No time for another delivery', 'The packages here need another trip. Choose Finish shift to see your score.']
+    : finish
+  if (roads.every(e => t + e.cost === board.H)) {
+    return ['One last drive?', 'Driving now uses your remaining time. You can also finish here.']
+  }
+
+  if (node === 'Depot' || node === 'Market') {
+    const marketToExchange = roadTo(board, 'Market', 'Exchange').cost
+    const atMarket = node === 'Depot' ? t + roadTo(board, node, 'Market').cost : t
+    const atExchange = atMarket + marketToExchange
+    if (atExchange >= board.H) return ['Time is running short', 'There is too little time left to drive to Exchange and unload. You can finish and try again.']
+    if (node === 'Depot') return ['Make your first trip', 'Drive to Market first. From there you can reach Exchange.']
+    const atLibraryWithB = atExchange + 1 + roadTo(board, 'Exchange', 'Library').cost
+    if (status[1] === WAITING && atLibraryWithB < board.H) {
+      return ['Choose what to carry', 'Pick up B for Library, or drive on with room for another package.']
+    }
+    return ['Take A to its address', 'Drive to Exchange, then unload A to collect its payment.']
   }
   if (node === 'Exchange') {
-    if (status[1] === CARRIED) return 'B pays at the Library. The bridge packages go the other way, so check your cargo before driving.'
-    if (status[2] === CARRIED && status[3] === CARRIED) return 'Both bridge packages are aboard. Compare the arrival tick at the Bridge with its green departures.'
-    return 'C and D share a destination. Loading costs one tick per package. Unloading both together costs one tick.'
+    if (status[1] === CARRIED && canUnloadAfter('Library')) {
+      return ['Take B to Library', 'Choose Library, then deliver B when you arrive.']
+    }
+    const loaded = status[2] === CARRIED || status[3] === CARRIED
+    const atBridge = t + (loaded ? 0 : 1) + roadTo(board, node, 'Bridge').cost
+    const harbor = roadTo(board, 'Bridge', 'Harbor')
+    const green = usableWindow(harbor, atBridge, board.H - 1)
+    const canRecover = atBridge + roadTo(board, 'Bridge', 'Shelter').cost < board.H
+    if (!green && !canRecover) {
+      return ['Time is running short', 'There is too little time to reach another paying address. Finish to see your score.']
+    }
+    if (!green) {
+      return ['Use the alternate drop', loaded ? 'Drive to Bridge, then Shelter for a partial payment.'
+        : 'There is still time to pick up a package for a smaller payment at Shelter.']
+    }
+    if (loaded) {
+      return ['Your next crossing', 'Bridge leads to Harbor and Shelter. Check the green departures before you drive.']
+    }
+    return ['Choose your next job', 'C and D both go to Harbor. Compare the road times before loading either package.']
   }
-  if (node === 'Bridge') return roads.some(e => e.dst === 'Harbor')
-    ? 'The Harbor crossing admits departures through tick 26. Once you enter on green, you can finish the crossing.'
-    : 'The Harbor crossing is closed. The Shelter accepts each bridge package for 40 points.'
-  return 'Compare the arrival ticks before you drive. You need one more tick at the destination to collect a payment.'
+  if (node === 'Bridge') {
+    const accepted = board.parcels.filter((p, i) => status[i] === CARRIED && p.drop === 'Harbor')
+    if (accepted.length && canUnloadAfter('Harbor')) {
+      return ['Cross on green', 'Drive to Harbor and unload there for the full payment.']
+    }
+    if (accepted.length && canUnloadAfter('Shelter')) {
+      const payment = accepted.reduce((sum,p) => sum + p.partial, 0)
+      return ['Use the alternate drop', 'Shelter will pay ' + payment + ' points for your bridge cargo. Drive there to deliver it.']
+    }
+    return ['Check your cargo', 'There are no more deliveries you can collect on this branch. You can finish here.']
+  }
+  return finish
 }
 
 export function describe(board, state, action) {
@@ -49,18 +92,86 @@ export function describe(board, state, action) {
   }
 }
 
-function instruments(board, state, cargo, feedback) {
+function deliveryGuide(run, cargo) {
+  if (run.state.terminal || !run.guide) return null
+  const parcel = cargo.find(p => p.id === run.guide.id)
+  const address = parcel?.[run.guide.kind]
+  if (!address) return null
+  const {roads, travel} = streetNavigator(run.board)
+  const journey = travel(run.state.node, run.state.t).get(address)
+  let blockedReason
+  if (!journey) {
+    const connected = new Set([run.state.node])
+    for (const stop of connected) {
+      for (const edge of roads.get(stop)) connected.add(edge.dst)
+    }
+    blockedReason = connected.has(address) ? 'No route reaches this address in time to unload.' :
+      'The one-way streets from ' + run.state.node + ' do not lead to ' + address + '.'
+  }
+  return {parcel, address, journey, blockedReason, legs:drivenRoads(run.state.node, journey?.actions || [])}
+}
+
+function guidePreview(state, guide) {
+  if (!guide) return ''
+  const {address, parcel, journey} = guide
+  const stops = [state.node]
+  let waits = 0
+  for (const [kind, to] of journey?.actions || []) {
+    if (kind === 'wait') { waits++; continue }
+    if (waits) { stops.push('Wait ' + ticks(waits)); waits = 0 }
+    stops.push(to)
+  }
+  const arrived = state.node === address
+  const detail = !journey ? guide.blockedReason : arrived
+    ? 'Deliver ' + parcel.id + ' here for ' + payout(parcel,address) + ' points.'
+    : ticks(journey.end - state.t) + ' to arrive · 1 tick to deliver'
+  const path = journey && !arrived ? '<p class="trip-route-stops">' +
+    stops.map(esc).join(' <span aria-hidden="true">→</span><span class="sr"> then </span> ') + '</p>' : ''
+  const announcement = 'Route to ' + address + '. ' + (path ? stops.join(', then ') + '. ' : '') + detail
+  return '<div class="trip-route-preview" id="trip-route" role="region" aria-label="Route preview" data-announcement="' + esc(announcement) + '"><div><b>' +
+    icon('road') + ' Route to ' + esc(address) + '</b>' + path + '<small>' + esc(detail) + '</small></div>' +
+    btn('close-guide','Close','trip-route-close') + '</div>'
+}
+
+function cargoTicket(parcel, selected) {
+  function addressButton(kind) {
+    const address = parcel[kind], alt = kind === 'recovery'
+    const active = selected?.id === parcel.id && selected.kind === kind
+    const label = (active ? 'Hide' : 'Show') + ' route to ' + address + ' for parcel ' + parcel.id +
+      (alt ? ', alternate drop, ' : ', ') + payout(parcel,address) + ' points'
+    return '<button type="button" class="' + (alt ? 'trip-alternate' : 'trip-address') +
+      '" data-do="guide" data-parcel="' + esc(parcel.id) + '" data-kind="' + kind +
+      '" aria-pressed="' + active + '" aria-label="' + esc(label) + '">' +
+      icon(alt ? 'reset' : 'flag') + '<span><small>' + (alt ? 'Alternate drop' : 'Deliver to') +
+      '</small><strong>' + esc(address) + '</strong></span><span class="trip-address-pay">' +
+      payout(parcel,address) + ' pts</span><span class="trip-route-link">' + (active ? 'Hide route' : 'Route') + ' ' + icon('road') + '</span></button>'
+  }
+  return '<div class="trip-slot occupied"><span class="trip-parcel-id" aria-label="Parcel ' + esc(parcel.id) +
+    '">' + esc(parcel.id) + '</span><div class="trip-addresses">' + addressButton('drop') +
+    (parcel.recovery ? addressButton('recovery') : '') + '</div></div>'
+}
+
+function instruments(run, cargo, feedback, guide) {
+  const {board,state} = run
   const timeLeft = board.H - state.t
   const last = feedback?.action?.[0]
   const gain = feedback?.gain || 0
-  const slots = cargo.map(p => '<span class="trip-slot occupied"><b>' + esc(p.id) + '</b><span>' + esc(p.drop) +
-    '<small>' + p.value + ' pts</small>' + (p.recovery ? '<small class="trip-slot-alt"><span aria-hidden="true">↩ </span><span class="sr">Recovery at </span>' + esc(p.recovery) + ' · ' + p.partial + ' pts</small>' : '') + '</span></span>')
-  while (slots.length < 2) slots.push('<span class="trip-slot empty"><i aria-hidden="true">+</i><span>Empty slot</span></span>')
+  function emptyVanMessage() {
+    const waiting = board.parcels.filter((p,i) => state.status[i] === WAITING)
+    if (!waiting.length) return 'All parcels delivered.'
+    if (waiting.some(p => p.origin === state.node)) return 'Pick up a parcel here.'
+    const reachable = streetNavigator(board).travel(state.node,state.t)
+    return waiting.some(p => reachable.has(p.origin)) ? 'Look for a pickup marked with a box.' : 'No pickups within reach. You can finish here.'
+  }
   return '<div class="trip-status-wrap"><span class="shift-sync" hidden role="status">Saving move…</span><div class="instruments trip-hud" aria-label="Shift status">' +
-    '<div class="trip-meter time' + (timeLeft <= 5 ? ' low' : '') + '"><small>' + icon('clock') + 'Ticks left</small><strong data-ticks-left="' + timeLeft + '">' + timeLeft + ' <em>/ ' + board.H + '</em></strong><span class="trip-time-track" aria-hidden="true"><i style="width:' + (100 * timeLeft / board.H) + '%"></i></span></div>' +
-    '<div class="trip-meter"><small>' + icon('flag') + 'Score</small><strong data-score="' + score(board, state) + '">' + score(board, state) + ' <em>pts</em></strong>' +
-    (gain ? '<span class="trip-gain">+' + gain + '</span>' : '') + '</div>' +
-    '<div class="trip-van' + (last === 'pick' || last === 'drop' ? ' cargo-updated' : '') + '"><small>' + icon('box') + 'Cargo <span>' + cargo.length + '/2</span></small><div class="trip-slots">' + slots.join('') + '</div></div></div></div>'
+    '<div class="trip-van' + (last === 'pick' || last === 'drop' ? ' cargo-updated' : '') +
+    '"><small>' + icon('van') + ' In your van <span>' + cargo.length + '/2 parcels</span></small><div class="trip-slots">' +
+    (cargo.length ? cargo.map(p => cargoTicket(p,run.guide)).join('') : '<p class="trip-van-empty">' + emptyVanMessage() + '</p>') + '</div></div>' +
+    '<div class="trip-meter time' + (timeLeft <= 5 ? ' low' : '') + '"><small>' + icon('clock') + 'Ticks left</small><strong data-ticks-left="' +
+    timeLeft + '">' + timeLeft + ' <em>/ ' + board.H + '</em></strong><span class="trip-time-track" aria-hidden="true"><i style="width:' +
+    (100 * timeLeft / board.H) + '%"></i></span></div><div class="trip-meter score"><small>' + icon('trophy') +
+    'Score</small><strong data-score="' + score(board,state) + '">' + score(board,state) + ' <em>pts</em></strong>' +
+    (gain ? '<span class="trip-gain">+' + gain + '</span>' : '') + '</div></div>' + guidePreview(state,guide) + '</div>'
 }
 
 function feedbackText(feedback, board) {
@@ -70,31 +181,34 @@ function feedbackText(feedback, board) {
     case 'move': {
       const from = feedback.from.node
       const hasReturnRoad = board.edges.some(e => e.src === feedback.to.node && e.dst === from)
-      return (hasReturnRoad ? 'Arrived from ' : 'One-way from ') + from
+      return 'Arrived from ' + from + (hasReturnRoad ? '' : ' · one-way street')
     }
-    case 'pick': return 'Loaded package ' + ids[0]
+    case 'pick': return 'Package ' + ids[0] + ' is aboard'
     case 'drop': return 'Delivered ' + ids.join(' + ') + ' · +' + feedback.gain + ' pts'
-    case 'wait': return 'Stayed at ' + feedback.to.node + ' for one tick'
+    case 'wait': return 'Waited one tick at ' + feedback.to.node
     default: return ''
   }
 }
 
 function arrivalNotes(board, state, target, arrival, nextActions) {
-  const jobs = []
+  const notes = []
   const delivery = nextActions.find(a => a[0] === 'drop')
   if (delivery) {
     const ids = delivery.slice(1)
-    jobs.push('Then deliver ' + ids.join(' + ') + ' for ' + deliveryGain(board, target, ids) + ' pts')
+    notes.push('Then deliver ' + ids.join(' + ') + ' for ' + deliveryGain(board, target, ids) + ' pts')
   }
   const pickups = nextActions.filter(a => a[0] === 'pick').map(a => a[1])
-  if (pickups.length) jobs.push('Pickup ' + pickups.join(' or '))
-  else if (!delivery && board.parcels.some((p, i) => p.origin === target && state.status[i] === WAITING)) jobs.push('Pickup · van full')
-  if (jobs.length) return jobs
+  if (pickups.length) {
+    notes.push('Optional pickup · ' + pickups.join(' or ') + (pickups.length === 1 ? ' for ' + parcelById(board, pickups[0]).drop : ''))
+  } else if (!delivery && board.parcels.some((p, i) => p.origin === target && state.status[i] === WAITING)) {
+    notes.push('Pickup available with a free slot')
+  }
+  if (notes.length) return notes
 
   const signal = board.edges.find(e => e.src === target && e.windows.length)
   if (!signal) return []
   const window = usableWindow(signal, arrival, board.H)
-  if (!window) return ['No ' + signal.dst + ' trip left']
+  if (!window) return ['No more trips to ' + signal.dst]
   if (window[0] > arrival) return [signal.dst + ' opens at tick ' + window[0]]
   return [signal.dst + ' open through tick ' + Math.min(board.H - signal.cost, window[1] - 1)]
 }
@@ -104,24 +218,31 @@ function waitNotes(actions, nextActions) {
   const now = destinations(actions)
   const next = destinations(nextActions)
   const opening = next.filter(name => !now.includes(name)).map(name => name + ' opens')
-  const closing = now.filter(name => !next.includes(name)).map(name => name + ' unavailable next tick')
+  const closing = now.filter(name => !next.includes(name)).map(name => name + ' becomes unavailable')
   return opening.concat(closing)
 }
 
-function destinationButton(board, state, action, index, busy, actions) {
+function destinationButton(board, state, action, index, busy, actions, guide) {
   const stay = action[0] === 'wait'
   const node = stay ? state.node : action[1]
   const cost = stay ? 1 : roadTo(board, state.node, node).cost
   const arrival = state.t + cost
-  let notes = ['Shift ends']
+  let notes = [stay ? 'Ends the shift' : 'Arriving ends your shift']
   if (arrival < board.H) {
     const nextActions = legalActions(board, {...state, node, t:arrival})
     notes = stay ? waitNotes(actions, nextActions) : arrivalNotes(board, state, node, arrival, nextActions)
   }
-  return '<button type="button" class="trip-action trip-place is-' + action[0] + '" data-action="' + index + '"' + (busy ? ' disabled' : '') + '>' +
-    '<span class="trip-place-name">' + icon(stay ? 'pause' : 'pin') + '<b>' + esc(stay ? 'Stay here' : node) + '</b></span>' +
-    '<span class="trip-place-time"><b>' + ticks(cost) + '</b><span>' + (stay ? 'Until tick ' : 'Arrive at tick ') + arrival + '</span></span>' +
-    (notes.length ? '<small class="trip-place-note">' + esc(notes.join(' · ')) + '</small>' : '') + '</button>'
+
+  const nextLeg = guide?.journey?.actions[0]
+  if (nextLeg && nextLeg[0] === action[0] && nextLeg[1] === action[1]) {
+    notes.unshift(stay ? 'Wait for green' : 'On your route to ' + guide.address)
+  }
+  const note = notes.length ? '<small class="trip-place-note">' + esc(notes.join(' · ')) + '</small>' : ''
+  return '<button type="button" class="trip-action trip-place is-' + action[0] + (stay ? ' trip-hold' : '') + '" data-action="' + index + '"' + (busy ? ' disabled' : '') + '>' +
+    '<span class="trip-place-name">' + icon(stay ? 'pause' : 'pin') + '<b>' + (stay ? 'Stay here' : 'Drive to ' + esc(node)) + '</b></span>' +
+    '<span class="trip-place-time"><b>' + ticks(cost) + '</b>' +
+    (stay ? '' : '<span>Arrive at tick ' + arrival + '</span>') + '</span>' + note +
+    (stay ? '' : '<span class="trip-place-arrow">' + icon('arrow') + '</span>') + '</button>'
 }
 
 function command(board, state, action, index, busy) {
@@ -129,22 +250,22 @@ function command(board, state, action, index, busy) {
   let name, detail, cost, symbol
   if (kind === 'pick') {
     const p = parcelById(board, ids[0])
-    name = 'Load ' + p.id
-    detail = p.drop + ' · ' + p.value + ' pts'
-    if (p.recovery) detail += ' / ' + p.recovery + ' · ' + p.partial + ' pts'
+    name = 'Pick up ' + p.id
+    detail = 'To ' + p.drop + ' · ' + p.value + ' pts'
+    if (p.recovery) detail += ' / Alternate drop at ' + p.recovery + ' · ' + p.partial + ' pts'
     cost = '1 tick'
     symbol = 'box'
   } else if (kind === 'drop') {
     name = 'Deliver ' + ids.join(' + ')
-    detail = '+' + deliveryGain(board, state.node, ids) + ' pts'
-    if (ids.some(id => parcelById(board, id).recovery === state.node)) detail += ' · recovery'
+    detail = '+' + deliveryGain(board, state.node, ids) + ' pts' +
+      (ids.some(id => parcelById(board, id).recovery === state.node) ? ' · alternate drop' : '')
     cost = '1 tick'
-    symbol = 'check'
+    symbol = 'flag'
   } else {
     name = 'Finish shift'
     symbol = 'flag'
   }
-  if ((kind === 'pick' || kind === 'drop') && state.t + 1 === board.H) detail += ' · shift ends'
+  if (cost && state.t + 1 === board.H) detail += ' · shift ends'
   return '<button type="button" class="trip-action is-' + kind + '" data-action="' + index + '"' + (busy ? ' disabled' : '') + '>' +
     '<span class="trip-action-icon">' + icon(symbol) + '</span><span class="trip-action-label"><b>' + esc(name) + '</b>' +
     (detail ? '<small>' + esc(detail) + '</small>' : '') + '</span>' + (cost ? '<span class="trip-cost">' + esc(cost) + '</span>' : '') + '</button>'
@@ -156,37 +277,45 @@ function unavailableRoads(board, state, actions) {
     if (state.t + e.cost > board.H) why = 'needs ' + ticks(e.cost) + ' to drive'
     else {
       const next = usableWindow(e, state.t, board.H)
-      why = next ? 'opens at tick ' + next[0] : 'no green departures left'
+      why = next ? 'opens at tick ' + next[0] : 'last green has passed'
     }
     return '<p class="trip-closed">' + icon('road') + '<span>' + esc(e.dst) + ' · ' + esc(why) + '</span></p>'
   }).join('')
 }
 
-function controls(run, actions, cargo, options) {
+function controls(run, actions, cargo, options, guide) {
   const {board, state, mode} = run
-  const indexed = actions.map((a, i) => ({action:a, index:i}))
-  const local = indexed.filter(({action}) => action[0] === 'pick' || action[0] === 'drop')
-  // Group unloading is listed first, followed by the single-package alternatives.
-  local.sort((a, b) => Number(b.action[0] === 'drop') - Number(a.action[0] === 'drop') || b.action.length - a.action.length)
-  const choices = indexed.filter(({action}) => action[0] === 'move' || action[0] === 'wait')
+  const indexed = actions.map((action, index) => ({action, index}))
+  const ofKind = kind => indexed.filter(({action}) => action[0] === kind)
   const buttons = rows => rows.map(({action, index}) => command(board, state, action, index, options.busy)).join('')
+  const drives = ofKind('move')
+  const drops = ofKind('drop')
+  const picks = ofKind('pick')
+  const wait = ofKind('wait')[0]
   const blockedPickup = cargo.length === 2 && board.parcels.some((p, i) => p.origin === state.node && state.status[i] === WAITING)
   const feedback = feedbackText(options.feedback, board)
   const blocked = unavailableRoads(board, state, actions)
-  const endOfRoad = choices.length === 1 && !local.length && !blocked
-  return '<section class="trip-controls" aria-label="Your turn"><header class="trip-stop"><span class="trip-stop-pin">' + icon('van') + '</span><div><span class="trip-kicker">Current stop</span><h2>' + esc(state.node) +
+  const instruction = mode === 'tutorial' ? lesson(board, state, actions) : null
+  const canPlayDaily = mode === 'tutorial' && score(board, state) > 0
+  const lastStop = !drives.length && !drops.length && !picks.length && !board.edges.some(e =>
+    e.src === state.node && e.windows.length && usableWindow(e, state.t, board.H))
+  return '<section class="trip-controls" aria-label="Your turn"><header class="trip-stop"><span class="trip-stop-pin">' + icon('van') + '</span><div><span class="trip-kicker">You are at</span><h2>' + esc(state.node) +
     '</h2></div><span class="trip-now">Tick <b>' + state.t + '</b></span></header>' +
+    (instruction ? '<aside class="trip-lesson">' + icon('book') + '<div><strong>' + esc(instruction[0]) + '</strong><p>' + esc(instruction[1]) + '</p></div></aside>' : '') +
     '<div class="command-list trip-commands">' +
-    (local.length || blockedPickup ? '<div class="trip-command-group trip-local"><h3>Packages at ' + esc(state.node) + '</h3>' + buttons(local) +
-      (blockedPickup ? '<p class="trip-closed">' + icon('box') + 'Both slots are occupied.</p>' : '') + '</div>' : '') +
+    (drops.length || picks.length || blockedPickup ? '<div class="trip-command-group trip-local">' +
+      (drops.length ? '<div class="trip-service trip-deliveries"><h3>Deliver here</h3>' + buttons(drops) + '</div>' : '') +
+      (picks.length || blockedPickup ? '<div class="trip-service trip-pickups"><h3>Pickups here</h3>' + buttons(picks) +
+      (blockedPickup ? '<p class="trip-closed">' + icon('box') + 'Your van is full.</p>' : '') + '</div>' : '') + '</div>' : '') +
     '<div class="trip-destinations" role="group" aria-labelledby="destination-title"><h3 id="destination-title">Where next?</h3><div class="trip-places">' +
-    choices.map(({action, index}) => destinationButton(board, state, action, index, options.busy, actions)).join('') + '</div>' +
-    blocked + (endOfRoad ? '<p class="trip-closed">Last stop. Finish your shift to see your delivery receipt.</p>' : '') + '</div></div>' +
-    '<div class="trip-minor">' + buttons(indexed.filter(({action}) => action[0] === 'finish')) +
-    (feedback ? '<span class="trip-feedback">' + icon('check') + esc(feedback) + '</span>' : '') + '</div>' +
+    drives.map(({action, index}) => destinationButton(board, state, action, index, options.busy, actions, guide)).join('') + '</div>' +
+    blocked + (lastStop && !instruction ? '<p class="trip-closed">Last stop. Finish to keep your score.</p>' : '') +
+    (wait ? destinationButton(board, state, wait.action, wait.index, options.busy, actions, guide) : '') + '</div></div>' +
+    '<div class="trip-minor' + (lastStop ? ' is-last-stop' : '') + '">' + buttons(ofKind('finish')) +
+    (feedback ? '<span class="trip-feedback">' + icon('check') + esc(feedback) + '</span>' : '') +
+    (canPlayDaily ? link('#daily', 'Open daily dispatch', 'trip-graduate', 'arrow') : '') + '</div>' +
     (options.confirm ? '<div class="trip-confirm" role="group" aria-label="Confirm finish"><p>Finish with <b>' + score(board, state) + ' points</b>?</p>' +
       btn('confirm-finish', 'Finish now', 'button primary') + btn('cancel-finish', 'Keep driving', 'button outline') + '</div>' : '') +
-    (mode === 'tutorial' ? '<aside class="trip-lesson">' + icon('book') + '<p>' + esc(lesson(board, state, actions)) + '</p></aside>' : '') +
     '</section>'
 }
 
@@ -219,20 +348,24 @@ function drivenRoads(start, actions) {
   return roads
 }
 
-function mapPanel(run, actions, options, traveled) {
+function mapPanel(run, actions, options, traveled, guide) {
   const {board, state, day} = run
   const zoomLabel = options.zoom ? 'Fit map' : 'Enlarge map'
   return '<section class="trip-board" aria-label="City map"><div class="trip-board-head"><h2>' + icon('road') + 'City map</h2>' +
     '<span class="trip-stop-count">' + board.nodes.length + ' stops</span><button type="button" class="trip-zoom" data-do="zoom" aria-label="' + zoomLabel + '" title="' + zoomLabel + '" aria-pressed="' + !!options.zoom + '">' +
     icon(options.zoom ? 'minus' : 'plus') + '</button></div><div class="map-wrap' + (options.zoom ? ' enlarged' : '') + '">' +
-    streetMap(board, state, actions, options.busy, options.feedback, traveled, day || 'tutorial') + '</div>' +
-    '<div class="trip-key"><span class="key-van">' + icon('van') + (state.terminal ? 'Your van' : 'Stay here · 1 tick') + '</span>' +
-    (state.terminal ? '' : '<span><i class="key-open"></i>Available stop</span>') +
-    '<span>' + icon('arrow') + 'Travel direction</span>' +
-    (traveled.length ? '<span><i class="key-driven" aria-hidden="true"></i>Already driven</span>' : '') +
-    '<span>' + icon('box') + 'Pickup</span><span>' + icon('flag') + 'Delivery</span>' +
-    (board.parcels.some(p => p.recovery) ? '<span>' + icon('reset') + 'Recovery</span>' : '') + '</div>' +
-    (state.terminal ? '' : signals(board, state)) + '</section>'
+    streetMap(board, state, actions, options.busy, options.feedback, traveled, day || 'tutorial', guide) + '</div>' +
+    '<div class="trip-map-foot"><div class="trip-key">' +
+    (state.terminal ? '' : '<span><i class="key-open"></i>Drive here</span>') +
+    '<span class="key-drop">' + icon('flag') + 'Drop-off</span>' +
+    (traveled.length ? '<span><i class="key-driven" aria-hidden="true"></i>Already driven</span>' : '') + '</div>' +
+    '<details class="trip-map-guide" id="map-guide"><summary>Map key</summary><div class="trip-key-list">' +
+    '<span>' + icon('road') + 'Road numbers show travel time in ticks.</span>' +
+    '<span>' + icon('arrow') + 'Arrows show which way you can drive.</span>' +
+    (guide?.legs.length ? '<span>' + icon('road') + 'Blue dashes mark your route to ' + esc(guide.address) + '.</span>' : '') +
+    '<span>' + icon('box') + 'Pick up a parcel</span>' +
+    (board.parcels.some(p => p.recovery) ? '<span>' + icon('reset') + 'Alternate drop for fewer points</span>' : '') +
+    '</div></details></div>' + (state.terminal ? '' : signals(board, state)) + '</section>'
 }
 
 function receipt(run, points) {
@@ -240,7 +373,8 @@ function receipt(run, points) {
   const delivered = board.parcels.filter((_, i) => state.status[i] === DELIVERED || state.status[i] === RECOVERED)
   const note = {
     ranked:'Your official score is recorded in the daily standings.',
-    tutorial:'Tutorial scores stay out of the daily standings.',
+    tutorial:points ? 'Training complete. You can take on today’s city or replay this route.' :
+      'You earn points by unloading at an address on the parcel. Try taking parcel A to Exchange.',
     bonus:'This score counts for this remix run only.',
     author: points ? 'Publish the remix with this route as your demonstration.' : 'Complete a delivery to publish your remix.',
     practice:'Your official standing stays the same.'
@@ -248,7 +382,11 @@ function receipt(run, points) {
   let buttons
   if (mode === 'ranked') buttons = link('#practice/' + day, 'Try another route', 'button primary', 'reset') + link('#standings/' + day, 'Standings', 'button outline', 'trophy')
   else if (mode === 'author') buttons = (points ? btn('publish', 'Publish remix', 'button primary', 'check') : '') + btn('restart', 'Drive again', 'button outline', 'reset')
-  else buttons = btn('restart', mode === 'tutorial' ? 'Replay tutorial' : 'Try another route', 'button primary', 'reset') + (mode === 'tutorial' ? link('#daily', 'Daily dispatch', 'button outline', 'arrow') : link('#archive', 'Archive', 'button outline', 'archive'))
+  else if (mode === 'tutorial') {
+    const replay = btn('restart', 'Replay tutorial', points ? 'button outline' : 'button primary', 'reset')
+    const daily = link('#daily', 'Daily dispatch', points ? 'button primary' : 'button outline', 'arrow')
+    buttons = points ? daily + replay : replay + daily
+  } else buttons = btn('restart', 'Try another route', 'button primary', 'reset') + link('#archive', 'Archive', 'button outline', 'archive')
   return '<section class="receipt trip-receipt" aria-label="Shift receipt"><div class="trip-result"><span class="trip-kicker">' + icon('flag') + 'Shift complete</span><h2>' + points + ' <span>points</span></h2>' +
     '<p>' + note + '</p><div class="receipt-links">' + buttons + '</div></div><div class="trip-stub"><h3>Delivery receipt</h3><div class="trip-stub-meta"><span>' + esc(state.node) + '</span><span>Tick ' + state.t + ' / ' + board.H + '</span></div>' +
     (delivered.length ? '<ul>' + delivered.map(p => {
@@ -263,15 +401,17 @@ export function shiftView(run, options = {}) {
   const actions = state.terminal ? [] : legalActions(board, state)
   const traveled = drivenRoads(board.start, run.actions)
   const cargo = board.parcels.filter((_, i) => state.status[i] === CARRIED)
+  const guide = deliveryGuide(run,cargo)
   const log = run.log.length ? '<details class="trip-document" id="route-log"><summary>' + icon('road') + 'Recent moves</summary><ol class="trip-log" start="' + ((run.sequence ?? run.log.length) - Math.min(8, run.log.length) + 1) + '">' +
     run.log.slice(-8).map(entry => '<li>' + esc(entry) + '</li>').join('') + '</ol></details>' : ''
+  const documents = '<div class="trip-documents">' + manifest(board, state) + roadDetails(board, traveled) + log + '</div>'
   return '<div class="page shift-page trip"><header class="trip-title"><h1>' + esc(modes[mode]) + '</h1><div>' +
     (day ? '<span class="trip-date"><time datetime="' + esc(day) + '">' + esc(dateLabel(day, true)) + '</time>' +
       (run.difficulty ? ' · ' + esc(difficultyName(run.difficulty)) : '') + '</span>' : '') +
-    (mode === 'ranked' ? '<span class="trip-ranked">Official attempt</span>' : '') + '</div></header>' +
+    (mode === 'ranked' ? '<span class="trip-ranked">Official attempt</span>' : mode === 'tutorial' ? '<span class="trip-practice">Practice shift</span>' : '') + '</div></header>' +
     (mode === 'bonus' || mode === 'author' ? '<div class="edit-note">' + icon('layers') + '<div>' + esc(run.editLabel) + (mode === 'bonus' ? '<small>By ' + esc(run.author) + ' · Remix ID <code>' + esc(run.editId) + '</code></small>' : '') + '</div></div>' : '') +
     (options.notice ? '<div class="notice" role="alert">' + esc(options.notice) + '</div>' : '') +
-    (state.terminal ? receipt(run, score(board, state)) + '<details class="trip-review" id="route-review"><summary>' + icon('road') + 'Review your final map</summary>' + mapPanel(run, actions, options, traveled) + '</details>' :
-      instruments(board, state, cargo, options.feedback) + '<div class="trip-playfield">' + controls(run, actions, cargo, options) + mapPanel(run, actions, options, traveled) + '</div>') +
-    '<div class="trip-documents">' + manifest(board, state) + roadDetails(board, traveled) + log + '</div></div>'
+    (state.terminal ? receipt(run, score(board, state)) + '<details class="trip-review" id="route-review"><summary>' + icon('road') + 'Review your final map</summary>' + mapPanel(run, actions, options, traveled, guide) + '</details>' + documents :
+      '<div class="trip-playfield"><div class="trip-driver">' + instruments(run, cargo, options.feedback, guide) + controls(run, actions, cargo, options, guide) +
+      '</div><div class="trip-map-column">' + mapPanel(run, actions, options, traveled, guide) + documents + '</div></div>') + '</div>'
 }

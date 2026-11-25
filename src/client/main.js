@@ -116,6 +116,7 @@ let lastPointerAction = null
 function rememberFocus(state=run?.state) {
   const el=document.activeElement
   if(!content.contains(el) || !el.matches(':focus-visible'))return null
+  if(el.dataset.do==='guide')return {guide:{id:el.dataset.parcel,kind:el.dataset.kind}}
   if(el.dataset.do)return {command:el.dataset.do}
   if(!el.matches(controls) || !run)return null
   const kind=el.hasAttribute('data-map-action')?'data-map-action':'data-action'
@@ -139,6 +140,8 @@ function drawShift({focus,feedback}={}) {
       const bounds=receipt.getBoundingClientRect()
       if(bounds.top<0 || bounds.top>innerHeight-110)receipt.scrollIntoView({block:'start'})
     }
+  }else if(focus?.guide){
+    target=content.querySelector('button[data-parcel="'+CSS.escape(focus.guide.id)+'"][data-kind="'+CSS.escape(focus.guide.kind)+'"]')
   }else if(focus?.command){
     target=content.querySelector('[data-do="'+CSS.escape(focus.command)+'"]')
   }else if(focus?.kind){
@@ -274,6 +277,7 @@ async function takeAction(action,focus) {
     const points=score(run.board,run.state)
     const gain=points-score(run.board,prev)
     if(run.mode==='tutorial' && gain>0)rememberTutorialDelivery()
+    if(action[0]==='drop' && action.slice(1).includes(run.guide?.id))delete run.guide
     feedback={action,from:prev,to:run.state,gain}
     announcer.textContent=text+'. '+(gain?'Earned '+gain+' points. ':'')+(run.state.terminal?'Shift complete.':'At '+run.state.node+'. '+(run.board.H-run.state.t)+' ticks left.')+' '+points+' points total.'
   } catch(error) {
@@ -325,9 +329,24 @@ function handle(el,event){
   if(cmd==='retry')return void navigate()
   if(!run)return
   const focus=rememberFocus()
+  if(cmd==='guide' && !run.state.terminal){
+    const {parcel:id,kind}=el.dataset
+    run.guide=run.guide?.id===id && run.guide.kind===kind ? null : {id,kind}
+    drawShift({focus})
+    const preview=content.querySelector('.trip-route-preview')
+    announcer.textContent=preview ? preview.dataset.announcement : 'Route hidden.'
+    return
+  }
+  if(cmd==='close-guide'){
+    const guide=run.guide
+    run.guide=null
+    drawShift({focus:focus&&guide?{guide}:null})
+    announcer.textContent='Route hidden.'
+    return
+  }
   if(cmd==='zoom'){zoom=!zoom;drawShift({focus});return}
   if(cmd==='restart'&&run.mode!=='ranked'){
-    run.state=initialState(run.board);run.log=[];run.actions=[];notice='';confirm=false;saveLocal();drawShift({focus:focus?{first:true}:null});window.scrollTo(0,0);return
+    run.state=initialState(run.board);run.log=[];run.actions=[];run.guide=null;notice='';confirm=false;saveLocal();drawShift({focus:focus?{first:true}:null});window.scrollTo(0,0);return
   }
   if(cmd==='publish')return void publish()
   if(cmd==='confirm-finish')return void takeAction(['finish'],focus)

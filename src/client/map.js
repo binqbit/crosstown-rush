@@ -123,10 +123,11 @@ function directionMarks(road,obstacles) {
   return marks.join('')
 }
 
-function roadPaint(road,driven) {
+function roadPaint(road,driven,guided) {
   const bridge=road.bridges.map(({path})=>`<path class="world-span-gap" d="${path}"/><path class="world-span-rail" d="${path}"/>`).join('')
   const trail=driven?`<path class="world-trail-glow" d="${road.path}"/>`:''
-  return `${trail}${bridge}<path class="world-curb" d="${road.path}"/><path class="world-asphalt" d="${road.path}"/><path class="world-dashes" d="${road.path}"/>${road.arrows}`
+  const guide=guided?`<path class="world-guideline" d="${road.path}"/>`:''
+  return `${trail}${bridge}<path class="world-curb" d="${road.path}"/><path class="world-asphalt" d="${road.path}"/><path class="world-dashes" d="${road.path}"/>${guide}${road.arrows}`
 }
 
 function roadTag(road,tick) {
@@ -139,7 +140,7 @@ function roadTag(road,tick) {
   return `<g class="world-tag" transform="translate(${tag.x} ${tag.y})">${leader}<rect x="${-tag.w/2}" y="-8" width="${tag.w}" height="16" rx="6"/>${lamp}<text x="${signal?0:-4}" y="4">${edge.cost}</text><path class="world-arrow" transform="translate(${tag.w/2-6} 0) rotate(${angle})" d="m-1.8-3.1 3.6 3.1-3.6 3.1"/></g>`
 }
 
-function stopMark(named,label,point,here,choice,busy) {
+function stopMark(named,label,point,here,choice,busy,guideTarget) {
   const {node,jobs}=named, [x,y]=point, {dx,dy}=label
   const w=here && choice?Math.max(staySignWidth,named.w):named.w
   const move=choice && !here
@@ -148,7 +149,8 @@ function stopMark(named,label,point,here,choice,busy) {
   const info=esc((here&&choice?'Stay at ':'')+node+(choice?', '+cost:'')+(jobDesc?', '+jobDesc:''))
   const target=choice && !busy?` data-map-action="${choice.index}" role="button" tabindex="0" aria-label="${info}"`:''
   const icons=jobs.map(([kind],i)=>`<g class="world-badge is-${kind}" transform="translate(${w/2-8-(jobs.length-1-i)*14} ${choice?-5:0})"><rect x="-6.3" y="-6.4" width="12.6" height="12.8" rx="2.5"/><g transform="scale(.82)">${glyph[kind]}</g></g>`).join('')
-  return `<g class="world-stop${here?' is-here':''}${move?' is-open':''}"${target} transform="translate(${x} ${y})"><title>${info}</title>
+  const delivery=jobs.some(([kind])=>kind==='delivery')
+  return `<g class="world-stop${here?' is-here':''}${move?' is-open':''}${delivery?' is-dropoff':''}${guideTarget===node?' is-guide-target':''}"${target} transform="translate(${x} ${y})"><title>${info}</title>
     <path class="world-stem" d="M0 0 L${dx} ${dy}"/><circle class="world-junction" r="${move?7.6:5}"/><circle class="world-hub" r="${move?3:2}"/>
     <g class="world-sign" transform="translate(${dx} ${dy})"><rect class="world-sign-back" x="${-w/2}" y="${choice?-16:-9}" width="${w}" height="${choice?32:18}" rx="${choice?6:4}"/>
     <text x="${-jobs.length*7}" y="${choice?-.6:4.1}">${esc(node)}</text>${icons}
@@ -221,7 +223,7 @@ function cityLayout(board,narrow,day) {
   return plans[size]
 }
 
-function drawCity(board,state,actions,busy,feedback,narrow,names,history,day) {
+function drawCity(board,state,actions,busy,feedback,narrow,names,history,day,guideEdges,guideTarget) {
   const {points,width,height,roads,labels,scenery}=cityLayout(board,narrow,day)
   const choices=new Map()
   const waitIndex=actions.findIndex(action=>action[0]==='wait')
@@ -230,11 +232,12 @@ function drawCity(board,state,actions,busy,feedback,narrow,names,history,day) {
     const {edge}=road
     const index=edge.src===state.node?actions.findIndex(a=>a[0]==='move' && a[1]===edge.dst):-1
     if(index>=0) choices.set(edge.dst,{index,cost:edge.cost})
-    const driven=history.has(JSON.stringify([edge.src,edge.dst]))
-    const cls='world-road'+(index>=0?' is-open':'')+(driven?' is-traveled':'')
+    const key=JSON.stringify([edge.src,edge.dst])
+    const driven=history.has(key), guided=guideEdges.has(key)
+    const cls='world-road'+(index>=0?' is-open':'')+(driven?' is-traveled':'')+(guided?' is-guided':'')
     const attrs=index>=0?` data-preview-action="${index}"`:''
     const detail=esc(`${edge.src} to ${edge.dst}, ${edge.cost} ticks, one-way${driven?', driven':''}${edge.windows.length?', green at '+windowsText(edge):''}`)
-    return {index,bed:`<g class="${cls}" data-road-from="${esc(edge.src)}" data-road-to="${esc(edge.dst)}"${attrs}><title>${detail}</title>${roadPaint(road,driven)}</g>`,
+    return {index,bed:`<g class="${cls}" data-road-from="${esc(edge.src)}" data-road-to="${esc(edge.dst)}"${attrs}><title>${detail}</title>${roadPaint(road,driven,guided)}</g>`,
       tag:`<g class="${cls}"${attrs}><title>${detail}</title>${roadTag(road,state.t)}</g>`}
   })
   const signHits=busy?'':names.filter(name=>choices.has(name.node)).map(({node,w})=>{
@@ -245,18 +248,19 @@ function drawCity(board,state,actions,busy,feedback,narrow,names,history,day) {
   }).join('')
   // Put the current stop after the destinations in keyboard order.
   const ordered=names.filter(n=>n.node!==state.node).concat(names.find(n=>n.node===state.node))
-  const stops=ordered.map(name=>stopMark(name,labels[name.node],points[name.node],name.node===state.node,choices.get(name.node),busy))
+  const stops=ordered.map(name=>stopMark(name,labels[name.node],points[name.node],name.node===state.node,choices.get(name.node),busy,guideTarget))
   const help=state.terminal?'Shift complete.':'Choose a highlighted stop to travel, or your van to stay for one tick.'
   return `<svg class="world-board world-${narrow?'compact':'wide'}" viewBox="0 0 ${width} ${height}" role="group" aria-label="City map. You are at ${esc(state.node)}. ${help}">
     ${scenery}${signHits}${streets.map(s=>s.bed).join('')}${streets.map(s=>s.tag).join('')}${stops.join('')}${courier(state,points[state.node],roads,feedback,waitIndex>=0&&!busy?waitIndex:undefined)}</svg>`
 }
 
-export function streetMap(board,state,actions,busy=false,feedback=null,traveled=[],day='') {
+export function streetMap(board,state,actions,busy=false,feedback=null,traveled=[],day='',guide=null) {
   const history=new Set(traveled.map(leg=>JSON.stringify(leg)))
+  const guideEdges=new Set(guide?.legs.map(leg=>JSON.stringify(leg)))
   const names=board.nodes.map(node=>stopName(board,state,node))
   return '<div class="map-scroller city-map">'+
-    drawCity(board,state,actions,busy,feedback,false,names,history,day)+
-    drawCity(board,state,actions,busy,feedback,true,names,history,day)+'</div>'
+    drawCity(board,state,actions,busy,feedback,false,names,history,day,guideEdges,guide?.address)+
+    drawCity(board,state,actions,busy,feedback,true,names,history,day,guideEdges,guide?.address)+'</div>'
 }
 
 export function roadDetails(board,traveled=[]) {
