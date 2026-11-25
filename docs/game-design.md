@@ -20,7 +20,7 @@ Tap a carried package’s main or alternate address to see the earliest route th
 | Wait for green | At a red crossing, the wait button shows the ticks until the next usable green. One tap advances the clock by that amount. You can still choose another open road. |
 | Finish | End the shift immediately and keep the points already earned. Finishing takes no ticks. |
 
-The shift ends automatically when time runs out or when no remaining parcel can earn points from your position. The check includes parcels you could still pick up and crossings that open later. On a 42-tick map, arriving at tick 41 leaves one tick to unload. Arriving at tick 42 leaves the parcels aboard. The destination button includes unloading time and warns when the trip ends the shift.
+The shift ends automatically when time runs out or when no remaining parcel can earn points from your position. The check includes parcels you could still pick up and crossings that open later. The map stays visible for the last drive. Once the van arrives, the player sees the final delivery and total, then chooses **View results** to open the receipt. On a 42-tick map, arriving at tick 41 leaves one tick to unload. Arriving at tick 42 leaves the parcels aboard. The destination button includes unloading time and warns when the trip ends the shift.
 
 ## How delivery points are chosen and counted
 

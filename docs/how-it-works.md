@@ -18,7 +18,7 @@ An alternate drop pays less. If you can still make another paying trip, you choo
 
 ## 3. Finish and compare your run
 
-When the clock runs out or no further delivery can earn points, the shift ends automatically. The receipt shows your deliveries and total score. Only your first attempt counts in the day’s standings.
+When the clock runs out or no further delivery can earn points, the shift ends automatically. On the last drive, watch the van reach its stop. If the stop accepts your parcel and you have a tick to unload, the arrival screen shows the payment and your final score. With an empty van it shows why the shift ended. Choose **View results** to open the delivery receipt. Only your first attempt counts in the day’s standings.
 
 ## 4. Return when the day closes
 

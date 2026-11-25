@@ -61,6 +61,17 @@ try {
     const {x,y,width,height}=await locator.boundingBox();
     return [x+width/2,y+height/2];
   }
+  const banner=page.locator('.trip-finish-banner');
+  const results=page.getByRole('button',{name:'View results',exact:true});
+  async function openResults(expectedPoints,keyboard=false) {
+    await results.waitFor();
+    assert.equal(await page.locator('.receipt').count(),0,'The receipt opens only when the player asks for results');
+    assert.match(await banner.innerText(),new RegExp('\\b'+expectedPoints+'\\b'));
+    if(keyboard){await results.focus();await results.press('Enter');}
+    else await results.click();
+    await page.locator('.receipt').waitFor();
+    assert.match(await page.locator('.receipt h2').innerText(),new RegExp('^'+expectedPoints+'\\s'));
+  }
   function choice(action) {
     const [kind,...items]=action;
     const options=page.locator('button.trip-action.is-'+(kind==='wait-green'?'wait':kind));
@@ -74,8 +85,11 @@ try {
       await choice(action).click();
       if(action[0]==='finish') await page.locator('[data-do="confirm-finish"]').click();
       if(next.terminal) {
-        await page.locator('.receipt').waitFor();
-        assert.match(await page.locator('.receipt h2').innerText(),new RegExp('^'+score(board,next)+'\\s'));
+        if(await page.evaluate(()=>matchMedia('(prefers-reduced-motion: reduce)').matches)){
+          assert.equal(await banner.getAttribute('data-phase'),'arrived','Reduced motion goes straight to the parked arrival');
+          assert.equal(await page.locator('.world-courier animateMotion').count(),0);
+        }
+        await openResults(score(board,next));
       } else {
         await page.waitForFunction(left=>Number(document.querySelector('[data-ticks-left]')?.dataset.ticksLeft)===left,board.H-next.t);
         assert.equal(await page.locator('[data-score]').getAttribute('data-score'),String(score(board,next)));
@@ -214,10 +228,54 @@ try {
   assert.equal(await page.locator('[data-score]').getAttribute('data-score'),'100');
   assert.equal(await page.locator('button.is-drop').count(),0);
   await page.getByRole('link',{name:'Open daily dispatch'}).waitFor();
-  await libraryCard.click();
-  await page.locator('.receipt').waitFor();
-  assert.match(await page.locator('.receipt h2').innerText(),/^200\s/);
+  // Finish from the mobile controls, where the map can initially be below
+  // the fold. Sample the actual moving van until the explicit results button
+  // appears, without fast-forwarding the SVG or the browser's timers.
+  await page.setViewportSize(portrait);
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  await libraryCard.focus();
+  await libraryCard.press('Enter');
+  const flight=await motion.evaluate(async animation=>{
+    const svg=animation.ownerSVGElement, van=animation.parentElement;
+    const road=svg.querySelector('[data-road-from="Exchange"][data-road-to="Library"] .world-asphalt');
+    const length=road.getTotalLength();
+    const points=Array.from({length:101},(_,i)=>road.getPointAtLength(length*i/100));
+    const trace={moving:false, visible:false, parked:false, premature:false, offRoute:false};
+    const timeout=performance.now()+5000;
+    while(performance.now()<timeout){
+      if(!svg.isConnected)throw Error('The last drive map was replaced before arrival');
+      const pose=svg.getScreenCTM().inverse().multiply(van.getScreenCTM());
+      const distance=p=>Math.hypot(pose.e-p.x,pose.f-p.y);
+      const moving=distance(points[0])>2 && distance(points.at(-1))>2;
+      const shown=Boolean(document.querySelector('[data-do="view-results"]'));
+      trace.premature ||= Boolean(document.querySelector('.receipt')) || (shown && distance(points.at(-1))>1);
+      if(moving){
+        trace.moving=true;
+        trace.premature ||= document.querySelector('.trip-finish-banner')?.dataset.phase!=='driving' ||
+          Boolean(document.querySelector('.trip-finish-total')) || /shift complete/i.test(document.querySelector('#announcement').textContent);
+        const screen=van.getScreenCTM();
+        trace.visible ||= !svg.closest('details:not([open])') && svg.checkVisibility() &&
+          screen.e>=0 && screen.e<innerWidth && screen.f>=0 && screen.f<innerHeight;
+        trace.offRoute ||= Math.min(...points.map(distance))>Math.max(2,length/100);
+      }
+      if(shown){trace.parked=distance(points.at(-1))<1;return trace;}
+      await new Promise(requestAnimationFrame);
+    }
+    throw Error('No results button after the final drive');
+  });
+  assert.deepEqual(flight,{moving:true,visible:true,parked:true,premature:false,offRoute:false});
+  assert.ok(await results.evaluate(el=>el===document.activeElement),'A keyboard arrival hands focus to View results');
+  assert.match(await banner.innerText(),/Library/);
+  assert.match(await banner.innerText(),/100/,'The final stop names its payout');
+  await shot('final-arrival-mobile');
+  await page.reload();
+  await results.waitFor();
+  assert.equal(await city.locator('animateMotion').count(),0,'A restored arrival starts parked');
+  await openResults(200,true);
   assert.match(await page.locator('.receipt').innerText(),/Library/);
+  await page.reload();
+  await page.locator('.receipt').waitFor();
+  await page.emulateMedia({reducedMotion:'reduce'});
   assert.equal(await page.locator('button.is-wait').count(),0);
   await page.locator('#route-review > summary').click();
   assert.equal(await city.getByRole('button').count(),0,'Completed map is view-only');
@@ -387,7 +445,34 @@ try {
   assert.match(await page.locator('.receipt').innerText(),/100 points/);
 
   await page.locator('[data-do="restart"]').click();
-  await drive(fixture,initialState(fixture),[['finish']]);
+  await choice(['finish']).click();
+  await page.locator('[data-do="confirm-finish"]').click();
+  await results.waitFor();
+  assert.equal(await banner.locator('h2').innerText(),'Shift complete');
+  assert.equal(await city.locator('animateMotion').count(),0,'Ending the shift while parked has no driving animation');
+  await openResults(0);
+
+  // Leaving mid-drive cancels its presentation. Even late completion from
+  // the removed SVG must not replace the archive or announce the old shift.
+  await page.locator('[data-do="restart"]').click();
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  await choice(['move','Yard']).click();
+  const abandoned=await motion.elementHandle();
+  assert.ok(abandoned);
+  const travelMs=await abandoned.evaluate(el=>el.getSimpleDuration()*1000);
+  await page.getByRole('navigation').getByRole('link',{name:'Archive'}).click();
+  await page.getByRole('navigation').locator('a[href="#archive"][aria-current="page"]').waitFor();
+  await abandoned.evaluate(el=>el.dispatchEvent(new Event('endEvent')));
+  await page.waitForTimeout(travelMs+80);
+  assert.equal(await banner.count(),0);
+  assert.equal(await page.locator('.receipt').count(),0);
+  assert.doesNotMatch(await page.locator('#announcement').textContent(),/Yard|shift complete/i);
+  await page.goto(origin+'/#practice/'+practiceDay);
+  await results.waitFor();
+  assert.equal(await city.locator('animateMotion').count(),0);
+  assert.equal(await banner.locator('h2').innerText(),'Shift complete');
+  assert.match(await banner.innerText(),/Yard/);
+  await openResults(0);
 
   // An old tutorial save reached Library without pressing the former Deliver
   // or Finish buttons. Opening it from dispatch must offer the earned results.
@@ -399,11 +484,11 @@ try {
   });
   await page.goto(origin+'/#daily');
   await page.getByRole('link',{name:'Play tutorial'}).click();
-  await page.locator('.receipt').waitFor();
+  await openResults(200);
   await page.reload();
   assert.match(await page.locator('.receipt h2').innerText(),/^200\s/);
   assert.deepEqual(errors,[]);
-  console.log('Browser passed. Tutorial 200, ranked '+official+', practice '+witness.optimum+', touch and keyboard, 280–1230px layouts, confirmed road history on reload, archive, published remix and generated daily rollover for two couriers.');
+  console.log('Browser passed. Tutorial 200, ranked '+official+', practice '+witness.optimum+', visible final drive and explicit results, touch and keyboard, 280–1230px layouts, confirmed road history on reload, archive, published remix and generated daily rollover for two couriers.');
 } finally {
   await browser?.close();
   await new Promise(resolve=>server.close(resolve));

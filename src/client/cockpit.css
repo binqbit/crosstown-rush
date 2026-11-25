@@ -265,6 +265,44 @@
 .trip-result .trip-result-paid { display: flex; align-items: center; gap: 7px; width: fit-content; margin: 8px 0; padding: 6px 10px; color: #245b3d; background: #deedcd; border-radius: 4px; font-weight: 700; }
 .trip-result-paid .icon { flex: none; width: 16px; height: 16px; }
 
+.trip-finish-stage {
+  display: grid; grid-template-columns: minmax(0,1fr) minmax(280px,33%);
+  align-items: start; gap: clamp(12px,2vw,28px);
+}
+.trip-finish-stage > .trip-board { overflow: hidden; }
+.trip-finish-stage .world-board { max-height: 66svh; }
+.trip-finish-banner {
+  display: grid; gap: 16px; min-width: 0; padding: clamp(16px,2vw,26px);
+  color: #fff6df; background: var(--trip-deep); border: 1px solid #3e5a4c;
+  border-radius: 10px; box-shadow: 0 3px 0 #38513e22;
+}
+.trip-finish-message { display: flex; align-items: center; gap: 12px; }
+.trip-finish-mark {
+  flex: none; display: grid; place-items: center; width: 39px; height: 39px;
+  color: #ffe1a9; border: 1px solid #90a690; border-radius: 50%;
+}
+.trip-finish-mark .icon { width: 22px; height: 22px; }
+.trip-finish-banner.is-paid .trip-finish-mark { color: #184c3d; border-color: #dfebbc; background: #dfebbc; }
+.trip-finish-message h2 { font: 700 clamp(1.8rem,2.8vw,2.55rem)/1.04 var(--display); overflow-wrap: anywhere; }
+.trip-finish-message p { margin: 4px 0 0; color: #dbe5d4; font: 500 .86rem/1.4 var(--body); }
+.trip-finish-banner.is-paid .trip-finish-message p { color: #f9d697; font-weight: 700; }
+.trip-finish-total { display: flex; gap: 8px; justify-content: space-between; align-items: baseline; border-top: 1px dashed #7c9582; padding-top: 12px; }
+.trip-finish-total span { font: 600 .85rem/1.2 var(--body); }
+.trip-finish-total strong { font: 700 2.4rem/1 var(--display); }
+.trip-finish-total small { font: 600 .8rem/1 var(--body); }
+.trip-finish-banner .primary { color: #382f1d; background: var(--trip-gold); border-color: #e0a356; }
+.trip-finish-banner .primary:hover { background: #ffda9e; }
+.trip-finish-banner .primary .icon { order: 1; }
+@media (max-width: 650px) {
+  .trip-finish-stage { grid-template-columns: minmax(0,1fr); gap: 0; }
+  .trip-finish-stage > .trip-board { border-radius: 9px 9px 0 0; border-bottom: 0; box-shadow: none; }
+  .trip-finish-stage .world-board { max-height: 52svh; }
+  .trip-finish-banner { grid-template-columns: minmax(0,1fr) auto; align-items: end; gap: 13px 8px; border-radius: 0 0 9px 9px; padding: 13px; }
+  .trip-finish-message { grid-column: 1/-1; gap: 9px; }.trip-finish-message h2 { font-size: 1.8rem; }
+  .trip-finish-total { display: grid; gap: 3px; padding: 0; border: 0; }
+  .trip-finish-total span { color: #dbe5d4; font-size: .76rem; }.trip-finish-total strong { font-size: 1.85rem; }
+}
+
 @media (min-width: 900px) {
   /* Keep the parcel address next to the actions, leaving the city in view on the left. */
   .trip-playfield { grid-template-columns: minmax(0,1fr) minmax(325px,33%); column-gap: clamp(16px,2vw,28px); }

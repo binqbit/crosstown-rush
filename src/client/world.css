@@ -84,7 +84,7 @@
 .world-effect text { font-size: 10px; }
 .world-effect.is-payout rect { fill: #18564a; stroke: #fff0cb; stroke-width: 1.4; }
 .world-effect.is-payout text { fill: #fff4ce; }
-.world-effect.on-arrival { animation-delay: 460ms; }
+.world-effect.on-arrival { animation-delay: var(--drive-duration); }
 @keyframes courier-event {
   0% { transform: translateY(-16px) scale(.82); opacity: 0; }
   18%, 70% { opacity: 1; }

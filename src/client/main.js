@@ -9,7 +9,8 @@ import {initialState,applyAction,score,CARRIED} from '../game/rules.js'
 import {resolveTurn,settleTurn,replayTurns} from '../game/player-turn.js'
 import {tutorial} from '../game/tutorial.js'
 import {esc,icon,btn,link} from './view.js'
-import {describe,shiftView,turnChoices} from './shift.js'
+import {describe,finishBanner,shiftView,turnChoices} from './shift.js'
+import {onCourierParked} from './map.js'
 import {home,heading,standings,archive,archiveDay,rememberTutorialDelivery,rememberRankedCourier} from './dispatch.js'
 
 const content=document.querySelector('#content')
@@ -148,22 +149,51 @@ function rememberFocus(state=run?.state) {
   return action?{kind,action}:null
 }
 
+function resultKey(){return JSON.stringify([location.hash,run.actions])}
+
+function rememberResults(open) {
+  if(!open && !history.state?.crosstownResults)return
+  const entry={...history.state}
+  if(open)entry.crosstownResults=resultKey()
+  else delete entry.crosstownResults
+  history.replaceState(entry,'')
+}
+
 function drawShift({focus,feedback}={}) {
+  const terminal=run.state.terminal
+  if(terminal && !run.finishPhase){
+    run.finishPhase=history.state?.crosstownResults===resultKey()?'results':'arrived'
+  }
+  if(!terminal)rememberResults(false)
   const open=[...content.querySelectorAll('details[open][id]')].map(d=>d.id)
   const previousMap=content.querySelector('.map-scroller')
   const left=previousMap?.scrollLeft||0, top=previousMap?.scrollTop||0
-  content.innerHTML=shiftView(run,{notice,busy,confirm,zoom,feedback})
+  content.innerHTML=shiftView(run,{notice,busy,confirm,zoom,feedback:feedback??run.finishFeedback,finishPhase:run.finishPhase})
   for(const id of open){const d=document.getElementById(id);if(d)d.open=true}
   const map=content.querySelector('.map-scroller')
-  if(map){map.scrollLeft=left;map.scrollTop=top}
+  if(map && !terminal){map.scrollLeft=left;map.scrollTop=top}
   let target
-  if(run.state.terminal && feedback){
-    const receipt=content.querySelector('.receipt')
-    if(receipt){
-      if(focus){receipt.tabIndex=-1;target=receipt}
-      const bounds=receipt.getBoundingClientRect()
-      if(bounds.top<0 || bounds.top>innerHeight-110)receipt.scrollIntoView({block:'start'})
+  if(terminal && run.finishPhase!=='results'){
+    const stage=content.querySelector('.trip-finish-stage')
+    const banner=stage.querySelector('.trip-finish-banner')
+    if(feedback)stage.scrollIntoView({block:'start',behavior:'instant'})
+    if(run.finishPhase==='driving'){
+      if(focus)banner.focus({preventScroll:true})
+      onCourierParked(stage,()=>{
+        const moveFocus=document.activeElement===banner
+        run.finishPhase='arrived'
+        banner.outerHTML=finishBanner(run,'arrived',run.finishFeedback)
+        const arrived=stage.querySelector('.trip-finish-banner')
+        announcer.textContent=run.finishFeedback.announcement
+        if(moveFocus)arrived.querySelector('[data-do="view-results"]').focus({preventScroll:true})
+      })
+    }else if(focus){
+      target=banner.querySelector('[data-do="view-results"]')
     }
+  }else if(terminal && focus?.receipt){
+    target=content.querySelector('.receipt')
+    target.tabIndex=-1
+    target.scrollIntoView({block:'start',behavior:'instant'})
   }else if(focus?.guide){
     target=content.querySelector('button[data-parcel="'+CSS.escape(focus.guide.id)+'"][data-kind="'+CSS.escape(focus.guide.kind)+'"]')
   }else if(focus?.command){
@@ -303,8 +333,15 @@ async function takeAction(action,focus) {
     if(run.guide && !run.board.parcels.some((p,i)=>p.id===run.guide.id && run.state.status[i]===CARRIED))delete run.guide
     feedback={action,actions:steps,from:prev,to:run.state,gain}
     const delivered=steps.filter(a=>a[0]==='drop').flatMap(a=>a.slice(1))
-    announcer.textContent=text+'. '+(gain?'Delivered '+delivered.join(' and ')+' at '+run.state.node+' for '+gain+' points. ':'')+
+    const announcement=text+'. '+(gain?'Delivered '+delivered.join(' and ')+' at '+run.state.node+' for '+gain+' points. ':'')+
       (run.state.terminal?'Shift complete.':'At '+run.state.node+'. '+(run.board.H-run.state.t)+' ticks left.')+' '+points+' points total.'
+    if(run.state.terminal){
+      const driving=action[0]==='move' && !matchMedia('(prefers-reduced-motion: reduce)').matches
+      run.finishPhase=driving?'driving':'arrived'
+      run.finishFeedback={...feedback,announcement}
+      zoom=false
+      announcer.textContent=driving?'Driving to '+run.state.node+'.':announcement
+    }else announcer.textContent=announcement
   } catch(error) {
     if(token!==revision)return
     notice=networkMessage(error)
@@ -354,6 +391,13 @@ function handle(el,event){
   if(cmd==='retry')return void navigate()
   if(!run)return
   const focus=rememberFocus()
+  if(cmd==='view-results' && run.state.terminal && run.finishPhase==='arrived'){
+    run.finishPhase='results'
+    rememberResults(true)
+    announcer.textContent=''
+    drawShift({focus:{receipt:true}})
+    return
+  }
   if(cmd==='guide' && !run.state.terminal){
     const {parcel:id,kind}=el.dataset
     run.guide=run.guide?.id===id && run.guide.kind===kind ? null : {id,kind}
@@ -372,6 +416,8 @@ function handle(el,event){
   if(cmd==='zoom'){zoom=!zoom;drawShift({focus});return}
   if(cmd==='restart'&&run.mode!=='ranked'){
     Object.assign(run,newLocalRoute(run.board))
+    delete run.finishPhase
+    delete run.finishFeedback
     run.guide=null;notice='';confirm=false;saveLocal(run.actions);drawShift({focus:focus?{first:true}:null});window.scrollTo(0,0);return
   }
   if(cmd==='publish')return void publish()

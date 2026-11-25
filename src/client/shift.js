@@ -416,6 +416,31 @@ function finishReason(run) {
   return 'You ended your shift at ' + state.node + '.'
 }
 
+export function finishBanner(run, phase, feedback) {
+  const {board,state} = run
+  const driving = phase === 'driving'
+  const handed = driving ? [] : lastHandoff(run,feedback)
+  const paid = handed.length > 0
+  const title = driving ? 'Driving to ' + state.node : paid ? 'Delivered to ' + state.node + '!' : 'Shift complete'
+  const detail = driving ? (feedback?.from ? 'From ' + feedback.from.node : '') : paid ?
+    '+' + deliveryGain(board,state.node,handed) + ' pts for ' + (handed.length === 1 ? 'parcel ' : 'parcels ') + handed.join(' and ') : finishReason(run)
+  return '<section class="trip-finish-banner' + (paid ? ' is-paid' : '') + '" data-phase="' + phase +
+    '" aria-labelledby="finish-heading" tabindex="-1"><div class="trip-finish-message"><span class="trip-finish-mark">' +
+    icon(driving ? 'van' : paid ? 'check' : 'flag') + '</span><div><h2 id="finish-heading">' + esc(title) +
+    '</h2>' + (detail ? '<p>' + esc(detail) + '</p>' : '') + '</div></div>' +
+    (driving ? '' : '<div class="trip-finish-total"><span>Shift total</span><strong>' + score(board,state) +
+      ' <small>pts</small></strong></div>' + btn('view-results','View results','button primary','arrow')) + '</section>'
+}
+
+function finishStage(run, options, traveled) {
+  const {board,state,day} = run
+  // The banner describes the trip while the van is moving. This same
+  // read-only map stays mounted when the arrival message replaces it.
+  return '<div class="trip-finish-stage"><div class="trip-board" aria-hidden="true">' +
+    streetMap(board,state,[],true,options.finishPhase === 'driving' ? options.feedback : null,traveled,day || 'tutorial') + '</div>' +
+    finishBanner(run,options.finishPhase,options.feedback) + '</div>'
+}
+
 function receipt(run, points, feedback) {
   const {board, state, day, mode} = run
   const delivered = board.parcels.filter((_, i) => state.status[i] === DELIVERED || state.status[i] === RECOVERED)
@@ -459,13 +484,14 @@ export function shiftView(run, options = {}) {
   const log = run.log.length ? '<details class="trip-document" id="route-log"><summary>' + icon('road') + 'Recent moves</summary><ol class="trip-log" start="' + (run.log.length - Math.min(8, run.log.length) + 1) + '">' +
     run.log.slice(-8).map(entry => '<li>' + esc(entry) + '</li>').join('') + '</ol></details>' : ''
   const documents = '<div class="trip-documents">' + manifest(board, state) + roadDetails(board, traveled) + log + '</div>'
+  const showArrival = state.terminal && (options.finishPhase === 'driving' || options.finishPhase === 'arrived')
   return '<div class="page shift-page trip"><header class="trip-title"><h1>' + esc(modes[mode]) + '</h1><div>' +
     (day ? '<span class="trip-date"><time datetime="' + esc(day) + '">' + esc(dateLabel(day, true)) + '</time>' +
       (run.difficulty ? ' · ' + esc(difficultyName(run.difficulty)) : '') + '</span>' : '') +
     (mode === 'ranked' ? '<span class="trip-ranked">Official attempt</span>' : mode === 'tutorial' ? '<span class="trip-practice">Practice shift</span>' : '') + '</div></header>' +
     (mode === 'bonus' || mode === 'author' ? '<div class="edit-note">' + icon('layers') + '<div>' + esc(run.editLabel) + (mode === 'bonus' ? '<small>By ' + esc(run.author) + ' · Remix ID <code>' + esc(run.editId) + '</code></small>' : '') + '</div></div>' : '') +
     (options.notice ? '<div class="notice" role="alert">' + esc(options.notice) + '</div>' : '') +
-    (state.terminal ? receipt(run, score(board, state), options.feedback) + '<details class="trip-review" id="route-review"><summary>' + icon('road') + 'Review your final map</summary>' + mapPanel(run, actions, options, traveled, guide) + '</details>' + documents :
+    (showArrival ? finishStage(run,options,traveled) : state.terminal ? receipt(run, score(board, state), options.feedback) + '<details class="trip-review" id="route-review"><summary>' + icon('road') + 'Review your final map</summary>' + mapPanel(run, actions, {...options,feedback:null}, traveled, guide) + '</details>' + documents :
       '<div class="trip-playfield"><div class="trip-driver">' + instruments(run, cargo, options.feedback, guide) + controls(run, actions, cargo, options, guide) +
       '</div><div class="trip-map-column">' + mapPanel(run, actions, options, traveled, guide) + documents + '</div></div>') + '</div>'
 }
