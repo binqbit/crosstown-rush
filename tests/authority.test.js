@@ -35,8 +35,9 @@ function setup(t, getPrepared = schedule) {
   async function complete(user, route, date=day) {
     await call('POST', url('start',date), {}, user);
     let result;
-    for (const [sequence, action] of route.entries()) {
-      result = await call('POST', url('action',date), { sequence,action }, user);
+    for (let sequence=0;sequence<route.length;) {
+      result = await call('POST', url('action',date), {sequence,action:route[sequence]}, user);
+      sequence = result.sequence;
     }
     return result;
   }
@@ -92,7 +93,8 @@ test('accepted terminal retries cross midnight, incomplete attempts expire, and 
   setTime(tomorrow+'T00:00:00.000Z');
   prepared = null;
   await assert.rejects(call('POST',url('action'),{ sequence:0,action:['finish'] },other),error(410));
-  assert.deepEqual(await call('POST',url('action'),{sequence:6,action:['finish']}), finished);
+  assert.deepEqual(await call('POST',url('action'),{sequence:4,action:['move','Library']}), finished);
+  await assert.rejects(call('POST',url('action'),{sequence:6,action:['finish']}),error(409));
   assert.equal((await call('GET','/api/today')).open,false);
   assert.deepEqual((await call('GET',url('practice'),null,null)).board,previous);
   assert.deepEqual((await call('GET','/api/archive')).days,[{day,difficulty:'entry'}]);
@@ -297,4 +299,78 @@ test('closed standings stay provisional until every on-time receipt in a backlog
   assert.equal(final.final,true);
   assert.equal(final.mine.rank,1);
   assert.equal((await call('GET',url('remixes'),null,players[0])).eligible,true);
+});
+
+test('an automatic final delivery commits and retries as one request across midnight', async t => {
+  const {call,store,setTime,complete} = setup(t);
+  await complete(alice,local.slice(0,4));
+  const leg = {sequence:4,action:['move','Library']};
+  setTime(day+'T23:59:59.999Z');
+  const [one,two] = await Promise.all([call('POST',url('action'),leg),call('POST',url('action'),leg)]);
+  assert.deepEqual(one,two);
+  assert.deepEqual(one.actions,local);
+  assert.equal(one.sequence,7);
+  setTime(tomorrow+'T00:00Z');
+  assert.deepEqual(await call('POST',url('action'),leg),one);
+  await assert.rejects(call('POST',url('action'),{sequence:5,action:['drop','B']}),error(409));
+  assert.deepEqual((await call('GET',url('standings'))).mine,{name:'Alice',points:200,rank:1});
+  assert.equal(store.get('courier:v1:log:'+day+':'+alice.userId).received,Date.parse(day+'T23:59:59.999Z'));
+});
+
+test('resuming an older route settles an accepted legacy request before applying automatic handovers', async t => {
+  const {call,store} = setup(t);
+  await call('POST',url('start'),{});
+  const logKey = 'courier:v1:log:'+day+':'+alice.userId;
+  const receiptKey = 'courier:v1:receipt:'+day+':'+alice.userId;
+  const history = local.slice(0,4);
+  store.atomic([logKey,receiptKey],()=>({
+    set:[[logKey,{mapId:main.id,actions:history,state:replay(board,history)}],
+      [receiptKey,{sequence:4,action:['move','Library'],name:'Alice',received:Date.parse(day+'T17:00Z')}]],
+    add:[['courier:v1:receipts:'+day,alice.userId,0]]
+  }));
+  const [resumed,other] = await Promise.all([call('POST',url('start'),{}),call('POST',url('start'),{})]);
+  assert.deepEqual(resumed,other);
+  assert.deepEqual(resumed.actions,local);
+  const oldResponse = await call('POST',url('action'),{sequence:4,action:['move','Library']});
+  assert.equal(oldResponse.state.terminal,false);
+  assert.equal(oldResponse.sequence,5);
+  await assert.rejects(call('POST',url('action'),{sequence:5,action:['drop','B']}),error(409));
+  assert.equal((await call('GET',url('standings'))).total,1);
+});
+
+test('a new remix demonstration must include its automatic handovers', async t => {
+  const {call,setTime,complete} = setup(t);
+  await complete(alice,full);
+  setTime(tomorrow+'T00:00Z');
+  // Valid in primitive replay: retain starter A at Exchange and deliver B
+  // at Library. Playing the same journey always hands over A on arrival.
+  const forged = [local[0],local[1],local[2],local[4],local[5],local[6]];
+  assert.equal(score(child,replay(child,forged)),100);
+  await assert.rejects(call('POST',url('remixes'),{editId:'earlier',actions:forged}),error(422));
+  assert.equal((await call('POST',url('remixes'),{editId:'earlier',actions:local})).author,'Alice');
+});
+
+test('waiting for green records its real ticks under one retriable command', async t => {
+  const gated = structuredClone(board);
+  gated.edges[0].windows = [[3,7]];
+  const {call,setTime} = setup(t,() => ({primary:{...main,board:gated}}));
+  await call('POST',url('start'),{});
+  const request = {sequence:0,action:['wait-green']};
+  setTime(day+'T23:59:59.999Z');
+  const [first,duplicate] = await Promise.all([call('POST',url('action'),request),call('POST',url('action'),request)]);
+  assert.deepEqual(first,duplicate);
+  assert.deepEqual(first.actions,[['wait'],['wait'],['wait']]);
+  assert.equal(first.state.t,3);
+  assert.equal(first.sequence,3);
+  const olderClient = {userId:'older-client',username:'B'};
+  await call('POST',url('start'),{},olderClient);
+  const alias = await call('POST',url('action'),{sequence:0,action:['wait']},olderClient);
+  assert.deepEqual(alias.actions,first.actions);
+  assert.equal(alias.sequence,3);
+  await assert.rejects(call('POST',url('action'),{sequence:3,action:['wait-green']}),error(422));
+  await assert.rejects(call('POST',url('action'),{sequence:3,action:['wait']}),error(422));
+  setTime(tomorrow+'T00:00Z');
+  assert.deepEqual(await call('POST',url('action'),request),first);
+  await assert.rejects(call('POST',url('action'),{sequence:0,action:['wait']}),error(409));
+  await assert.rejects(call('POST',url('action'),{sequence:1,action:['wait']}),error(409));
 });

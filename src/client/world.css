@@ -69,6 +69,8 @@
 .world-stop.is-here .world-sign-back { fill: #704024; stroke: #ffe2a4; stroke-width: 1.7; }
 .world-sign .world-place-cost { font-size: 10px; font-weight: 650; letter-spacing: .1px; }
 .world-stop.is-open .world-sign .world-place-cost { fill: #d6f0db; }
+.world-stop.is-open.is-empty-ending .world-sign-back { fill: #685342; stroke: #fff4d2; }
+.world-stop.is-open.is-empty-ending .world-sign .world-place-cost { fill: #ffecb5; }
 .world-stop.is-here .world-sign .world-place-cost { fill: #ffe1a8; }
 .world-stop[data-map-action]:hover .world-sign-back, .world-stop[data-map-action]:focus-visible .world-sign-back { stroke: #fff; stroke-width: 2.5; fill: #073e36; }
 .world-stop:focus-visible { outline: none; }
@@ -80,6 +82,9 @@
 .world-effect { transform: translateY(-23px); opacity: 0; animation: courier-event 790ms ease-out; }
 .world-effect rect { fill: #ffe1a8; stroke: #6f5840; }
 .world-effect text { font-size: 10px; }
+.world-effect.is-payout rect { fill: #18564a; stroke: #fff0cb; stroke-width: 1.4; }
+.world-effect.is-payout text { fill: #fff4ce; }
+.world-effect.on-arrival { animation-delay: 460ms; }
 @keyframes courier-event {
   0% { transform: translateY(-16px) scale(.82); opacity: 0; }
   18%, 70% { opacity: 1; }
@@ -110,6 +115,7 @@
 .world-building-hit { fill: transparent; }
 .world-building-marker circle { fill: #145d4f; stroke: #fff8da; stroke-width: 1.3; }
 .world-building-marker path { fill: none; stroke: #fff8da; stroke-width: 1.4; }
+.world-touch-stop.is-empty-ending .world-building-marker circle { fill: #685342; }
 .world-touch-stop.is-preview .world-building-hit { stroke: #195a4b; stroke-width: 1.1; stroke-dasharray: 3 3; }
 .enlarged .city-map { max-height: min(68svh, 640px); }
 

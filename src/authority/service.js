@@ -1,5 +1,6 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { RULES_VERSION, initialState, applyAction, replay, score } from '../game/rules.js';
+import { resolveTurn, settleTurn, replayTurns } from '../game/player-turn.js';
 
 const prefix = 'courier:v1:';
 const opened = prefix + 'opened';
@@ -52,7 +53,7 @@ function acceptedAction(input) {
   const [op, ...args] = input;
   if (op === 'drop' && args.length > 0 && new Set(args).size === args.length) return [op, ...args.sort()];
   if ((op === 'move' || op === 'pick') && args.length === 1) return [op, ...args];
-  if ((op === 'wait' || op === 'finish') && !args.length) return [op];
+  if ((op === 'wait' || op === 'wait-green' || op === 'finish') && !args.length) return [op];
   fail(400, 'Invalid action.');
 }
 function alive(marker) {
@@ -69,6 +70,33 @@ function attemptView(pack, day, log, sequence = log.actions.length) {
   const actions = log.actions.slice(0, sequence);
   const state = sequence === log.actions.length ? log.state : replay(pack.board, actions);
   return { ...publicEntry(pack, day), sequence, actions, state, points: score(pack.board, state) };
+}
+// Legacy logs recorded one request per primitive action. For newer turns only
+// the initiating action is a request boundary. A retry returns its whole batch.
+function confirmedTurn(log, sequence) {
+  if (sequence < (log.legacyLength ?? log.actions.length)) return {end:sequence+1,action:log.actions[sequence]};
+  return log.turns?.[sequence];
+}
+
+function appendTurn(day, id, pack, current, turn, name, received, intent, legacy = false) {
+  const actions = current.actions.concat(turn.actions);
+  const updated = {...current,actions,state:turn.state};
+  if (!legacy || current.turns) {
+    updated.legacyLength = current.legacyLength ?? current.actions.length;
+    updated.turns = {...current.turns};
+    if (intent) updated.turns[current.actions.length] = {end:actions.length, action:intent};
+  }
+  const update = { set:[[logKey(day,id),updated]], result:{log:updated} };
+  if (turn.state.terminal) {
+    const verified = playedState(pack.board,actions);
+    if (!verified.terminal || JSON.stringify(verified) !== JSON.stringify(turn.state)) fail(503, 'The route could not be verified.');
+    const points = score(pack.board,verified);
+    updated.received = received;
+    update.set.push([resultKey(day,id),{name,points}]);
+    update.add = [[scoreboard(day),id,-points]];
+    update.adjust = [[scoreboard(day),points,1]];
+  }
+  return update;
 }
 function publicBonus(record) {
   return { id: record.id, label: record.label, author: record.author };
@@ -163,19 +191,27 @@ export function createService(store, { getPrepared = bundledDay, now = Date.now 
     const id = account(identity);
     if (day !== today) fail(410, 'This daily has closed.');
     const key = logKey(day, id);
-    const log = await store.atomic([key, sealKey(day), purgeKey(id)], ([existing, seal, purging]) => {
-      alive(purging);
-      if (seal || day !== dayOf(now())) fail(410, 'This daily has closed.');
-      if (existing) return { result: existing };
-      const fresh = { actions: [], state: initialState(pack.board), mapId: pack.id };
-      return { set: [[key, fresh]], add: [[userDays(id), day, Date.parse(day)], [accounts, id, 0]], result: fresh };
-    });
-    // A previously disconnected request may already have a durable receipt.
-    if (await store.get(receiptKey(day, id))) {
-      const settled = await settle(day, id, pack);
-      if (settled.log) return attemptView(pack, day, settled.log);
+    const intake = receiptKey(day,id);
+    for (;;) {
+      const result = await store.atomic([key, sealKey(day), purgeKey(id), intake], ([existing, seal, purging, pending]) => {
+        alive(purging);
+        const received = Number(new Date(now()));
+        if (seal || day !== dayOf(received)) fail(410, 'This daily has closed.');
+        if (pending) return {result:{pending:true}};
+        if (existing && (existing.state.terminal || existing.turns)) return {result:{log:existing}};
+        const current = existing ?? {actions:[],state:initialState(pack.board),mapId:pack.id};
+        // Resuming a pre-upgrade position may itself hand over cargo or close
+        // a dead end. Keep every earlier canonical action and score intact.
+        const turn = settleTurn(pack.board,current.state);
+        const update = appendTurn(day,id,pack,current,turn,displayName(identity),received,false);
+        if (!existing) (update.add ??= []).push([userDays(id),day,Date.parse(day)],[accounts,id,0]);
+        return update;
+      });
+      if (!result.pending) return attemptView(pack,day,result.log);
+      // An interrupted request owns its turn. Settle it before reading or
+      // normalizing the saved position, even if another worker also resumes.
+      await settle(day,id,pack);
     }
-    return attemptView(pack, day, log);
   }
   async function settle(day, id, pack) {
     const log = logKey(day, id);
@@ -185,24 +221,25 @@ export function createService(store, { getPrepared = bundledDay, now = Date.now 
       if (!current || current.mapId !== pack.id || current.actions.length !== receipt.sequence) {
         fail(503, 'The stored route and action receipt could not be reconciled.');
       }
-      const update = { del: [key], rem: [[receipts(day), id]] };
-      let state;
-      try { state = applyAction(pack.board, current.state, receipt.action); }
-      catch { return { ...update, result: { log: current, invalid: true } }; }
-      const actions = [...current.actions, receipt.action];
-      const updated = { ...current, actions, state };
-      update.set = [[log, updated]];
-      update.result = { log: updated };
-      if (state.terminal) {
-        const verified = playedState(pack.board, actions);
-        if (!verified.terminal || JSON.stringify(verified) !== JSON.stringify(state)) fail(503, 'The route could not be verified.');
-        const points = score(pack.board, verified);
-        updated.received = receipt.received;
-        update.set.push([resultKey(day, id), { name: receipt.name, points }]);
-        update.add = [[scoreboard(day), id, -points]];
-        update.adjust = [[scoreboard(day), points, 1]];
-      }
-      return update;
+      const clear = {del:[key], rem:[[receipts(day),id]]};
+      let turn;
+      try {
+        if (!receipt.automatic) {
+          // A durable receipt accepted by an earlier build used primitive rules.
+          turn = {state:applyAction(pack.board,current.state,receipt.action),actions:[receipt.action]};
+        } else {
+          if (!current.turns && settleTurn(pack.board,current.state).actions.length) {
+            return {...clear,result:{log:current,invalid:true}};
+          }
+          // Older clients send 'wait'. A new request gets the same complete
+          // countdown offered in the current client; durable legacy receipts
+          // above retain their original one-tick meaning.
+          const intent = receipt.action[0] === 'wait' ? ['wait-green'] : receipt.action;
+          turn = resolveTurn(pack.board,current.state,intent);
+        }
+      } catch { return {...clear,result:{log:current,invalid:true}}; }
+      const update = appendTurn(day,id,pack,current,turn,receipt.name,receipt.received,receipt.action,!receipt.automatic);
+      return {...clear,...update};
     });
   }
   async function act(day, identity, body, received) {
@@ -218,7 +255,8 @@ export function createService(store, { getPrepared = bundledDay, now = Date.now 
       alive(purging);
       if (!current) fail(409, 'Start this daily before taking an action.');
       if (sequence < current.actions.length) {
-        if (JSON.stringify(current.actions[sequence]) !== JSON.stringify(action)) fail(409, 'Another action is already confirmed. Resume your shift.');
+        const turn = confirmedTurn(current,sequence);
+        if (!turn || JSON.stringify(turn.action) !== JSON.stringify(action)) fail(409, 'Another action is already confirmed. Resume your shift.');
         return { result: { confirmed: current } };
       }
       if (pending) {
@@ -229,16 +267,17 @@ export function createService(store, { getPrepared = bundledDay, now = Date.now 
       }
       if (seal || dayOf(received) !== day) fail(410, 'This daily has closed.');
       if (sequence !== current.actions.length || current.state.terminal) fail(409, 'This shift has moved on. Resume to see the confirmed route.');
-      const receipt = { sequence, action, received, name: displayName(identity) };
+      const receipt = { sequence, action, received, name: displayName(identity), automatic:true };
       return { set: [[key, receipt]], add: [[receipts(day), id, received], [unsettledDays, day, Date.parse(day)]], result: {} };
     });
     const pack = await requireDay(day, dayOf(now()));
-    if (admission.confirmed) return attemptView(pack, day, admission.confirmed, sequence + 1);
+    if (admission.confirmed) return attemptView(pack, day, admission.confirmed, confirmedTurn(admission.confirmed,sequence).end);
     const result = await settle(day, id, pack);
-    if (JSON.stringify(result.log?.actions[sequence]) !== JSON.stringify(action)) {
+    const turn = result.log && confirmedTurn(result.log,sequence);
+    if (!turn || JSON.stringify(turn.action) !== JSON.stringify(action)) {
       fail(422, 'That action is unavailable at this stop and tick.');
     }
-    return attemptView(pack, day, result.log, sequence + 1);
+    return attemptView(pack, day, result.log,turn.end);
   }
   async function standings(day, id, offset) {
     const index = scoreboard(day);
@@ -290,8 +329,6 @@ export function createService(store, { getPrepared = bundledDay, now = Date.now 
     if (!edit) fail(422, 'Choose a verified change for this map.');
     if (!Array.isArray(body.actions) || body.actions.length < 1 || body.actions.length > edit.board.H + 1) fail(422, 'Provide a complete demonstration route.');
     const actions = body.actions.map(acceptedAction);
-    const state = playedState(edit.board, actions);
-    if (!state.terminal || score(edit.board, state) <= 0) fail(422, 'Finish a route with a delivery on your edited map.');
     const claim = claimKey(day, id);
     const bonus = { id: randomUUID(), userId: id, author: displayName(identity), label: edit.label, editId: edit.id, actions };
     return store.atomic([claim, resultKey(day, id), purgeKey(id)], ([existing, result, purging]) => {
@@ -303,6 +340,10 @@ export function createService(store, { getPrepared = bundledDay, now = Date.now 
         fail(409, 'Your remix for this day has already been used.');
       }
       if (!result || seal.cutoff == null || result.points < seal.cutoff) fail(403, 'This editing reward belongs to the top three places.');
+      let state;
+      try { state = replayTurns(edit.board,actions); }
+      catch { fail(422, 'This route contains an unavailable action or skips a handover.'); }
+      if (!state.terminal || score(edit.board,state) <= 0) fail(422, 'Finish a route with a delivery on your edited map.');
       return { set: [[claim, bonus], [bonusKey(day, bonus.id), bonus]],
         add: [[bonuses(day), bonus.id, -Number(new Date(now()))]], result: publicBonus(bonus) };
     });

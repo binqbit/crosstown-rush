@@ -1,4 +1,5 @@
-import {CARRIED, WAITING} from '../game/rules.js'
+import {CARRIED, WAITING, score} from '../game/rules.js'
+import {resolveTurn} from '../game/player-turn.js'
 import {esc, icon, windowsText} from './view.js'
 import {cityStreets} from './city-layout.js'
 import {cityScenery} from './city-scenery.js'
@@ -95,12 +96,14 @@ function stopJobs(board,state,node) {
 }
 
 const signWidth=(node,badges)=>Math.ceil(node.length*7+11+badges*14)
-const staySignWidth=57
+const lastStopWidth=72
+const staySignWidth=62
 const ticks=n=>n+' '+(n===1?'tick':'ticks')
 
 function stopName(board,state,node) {
   const jobs=stopJobs(board,state,node)
-  return {node,jobs,w:signWidth(node,jobs.length)}
+  const lastStop=!board.edges.some(edge=>edge.src===node)
+  return {node,jobs,lastStop,w:Math.max(signWidth(node,jobs.length),lastStop?lastStopWidth:0)}
 }
 
 // Arrows follow the tangent toward the destination and leave space around signs.
@@ -141,20 +144,23 @@ function roadTag(road,tick) {
 }
 
 function stopMark(named,label,point,here,choice,busy,guideTarget) {
-  const {node,jobs}=named, [x,y]=point, {dx,dy}=label
-  const w=here && choice?Math.max(staySignWidth,named.w):named.w
+  const {node,jobs,lastStop}=named, [x,y]=point, {dx,dy}=label
+  const w=Math.max(named.w,here?staySignWidth:0,choice?.ends?lastStopWidth:0)
   const move=choice && !here
   const jobDesc=jobs.map(([kind,ids])=>`${kind} ${ids.join(', ')}`).join(', ')
   const cost=choice?ticks(choice.cost):''
-  const info=esc((here&&choice?'Stay at ':'')+node+(choice?', '+cost:'')+(jobDesc?', '+jobDesc:''))
+  const ending=choice?.ends ? ', shift ends' : ''
+  const payment=choice?.gain ? ', automatic delivery earns '+choice.gain+' points' : ''
+  const info=esc((here?(choice?'Wait at ':'You are at '):'')+node+(choice?', '+cost:'')+payment+ending+(lastStop?', last stop, no outgoing street':'')+(jobDesc?', '+jobDesc:''))
+  const detail=here ? (choice?'Wait · '+cost:'Van here') : choice ? cost+(choice.ends?' · End':'') : lastStop?'Last stop':''
   const target=choice && !busy?` data-map-action="${choice.index}" role="button" tabindex="0" aria-label="${info}"`:''
-  const icons=jobs.map(([kind],i)=>`<g class="world-badge is-${kind}" transform="translate(${w/2-8-(jobs.length-1-i)*14} ${choice?-5:0})"><rect x="-6.3" y="-6.4" width="12.6" height="12.8" rx="2.5"/><g transform="scale(.82)">${glyph[kind]}</g></g>`).join('')
+  const icons=jobs.map(([kind],i)=>`<g class="world-badge is-${kind}" transform="translate(${w/2-8-(jobs.length-1-i)*14} ${detail?-5:0})"><rect x="-6.3" y="-6.4" width="12.6" height="12.8" rx="2.5"/><g transform="scale(.82)">${glyph[kind]}</g></g>`).join('')
   const delivery=jobs.some(([kind])=>kind==='delivery')
-  return `<g class="world-stop${here?' is-here':''}${move?' is-open':''}${delivery?' is-dropoff':''}${guideTarget===node?' is-guide-target':''}"${target} transform="translate(${x} ${y})"><title>${info}</title>
+  return `<g class="world-stop${here?' is-here':''}${move?' is-open':''}${choice?.ends && !choice.gain?' is-empty-ending':''}${delivery?' is-dropoff':''}${guideTarget===node?' is-guide-target':''}"${target} transform="translate(${x} ${y})"><title>${info}</title>
     <path class="world-stem" d="M0 0 L${dx} ${dy}"/><circle class="world-junction" r="${move?7.6:5}"/><circle class="world-hub" r="${move?3:2}"/>
-    <g class="world-sign" transform="translate(${dx} ${dy})"><rect class="world-sign-back" x="${-w/2}" y="${choice?-16:-9}" width="${w}" height="${choice?32:18}" rx="${choice?6:4}"/>
-    <text x="${-jobs.length*7}" y="${choice?-.6:4.1}">${esc(node)}</text>${icons}
-    ${choice?`<text class="world-place-cost" y="11">${here?'Stay · ':''}${cost}</text>`:''}</g></g>`
+    <g class="world-sign" transform="translate(${dx} ${dy})"><rect class="world-sign-back" x="${-w/2}" y="${detail?-16:-9}" width="${w}" height="${detail?32:18}" rx="${detail?6:4}"/>
+    <text x="${-jobs.length*7}" y="${detail?-.6:4.1}">${esc(node)}</text>${icons}
+    ${detail?`<text class="world-place-cost" y="11">${detail}</text>`:''}</g></g>`
 }
 
 function vanSprite() {
@@ -184,15 +190,16 @@ function courier(state,point,roads,feedback,waitIndex) {
   const moving=animate && travel
   const originX=moving?travel.x:x, originY=moving?travel.y:y
   const motion=moving?`<animateMotion dur="460ms" path="M0 0 Q${travel.cx-originX} ${travel.cy-originY} ${x-originX} ${y-originY}" keyPoints="0;1" keyTimes="0;1" calcMode="spline" keySplines=".28 .02 .23 1" fill="freeze"/>`:''
-  const cue=animate && ['pick','drop','wait'].includes(action)
-  const mark=cue?(action==='drop'?`<text y="4">+${esc(feedback.gain)}</text>`:`<g class="world-effect-icon">${glyph[action==='pick'?'pickup':'wait']}</g>`):''
+  const payout=feedback?.gain>0
+  const cue=animate && (payout || ['pick','drop','wait'].includes(action))
+  const mark=cue?(payout?`<text y="4">+${esc(feedback.gain)}</text>`:`<g class="world-effect-icon">${glyph[action==='pick'?'pickup':'wait']}</g>`):''
   // Only the parked van issues a wait. While travelling, its silhouette
   // catches stray taps before they reach a different address underneath.
   const transitShield=moving?`<rect class="world-van-hit" x="-20" y="-22" width="40" height="30" rx="8"><set attributeName="visibility" to="hidden" begin="460ms" fill="freeze"/></rect>`:''
-  const parkedHit=waitIndex!==undefined?`<rect class="world-van-hit" data-map-action="${waitIndex}" aria-hidden="true" x="${x-20}" y="${y-22}" width="40" height="30" rx="8"${moving?' visibility="hidden"':''}>${moving?'<set attributeName="visibility" to="visible" begin="460ms" fill="freeze"/>':''}</rect>`:''
+  const parkedHit=waitIndex!==undefined?`<rect class="world-van-hit" data-map-action="${waitIndex}" aria-hidden="true" x="${x-20}" y="${y-22}" width="40" height="30" rx="8"${moving?' visibility="hidden"':''}>${moving?`<set attributeName="visibility" to="visible" begin="460ms" fill="freeze"/>`:''}</rect>`:''
   return `<g class="world-courier" transform="translate(${originX} ${originY})" aria-hidden="true"><g>${motion}
     <g transform="scale(${left?-1:1} 1) rotate(${tilt})">${vanSprite()}</g>
-    ${cue?`<g class="world-effect"><rect x="-14" y="-9" width="28" height="17" rx="5"/>${mark}</g>`:''}${transitShield}</g></g>${parkedHit}`
+    ${cue?`<g class="world-effect${payout?' is-payout':''}${moving?' on-arrival':''}"><rect x="-16" y="-9" width="32" height="17" rx="5"/>${mark}</g>`:''}${transitShield}</g></g>${parkedHit}`
 }
 
 // A board is immutable for the duration of a run. Cargo and legal moves are
@@ -211,7 +218,7 @@ function cityLayout(board,narrow,day) {
     const {points,width,height,roads}=geometry
     const signs=[...board.nodes].sort().map(node=>{
       const roles=['origin','drop','recovery'].filter(role=>board.parcels.some(parcel=>parcel[role]===node))
-      return {node,reserved:Math.max(staySignWidth,signWidth(node,roles.length))}
+      return {node,reserved:Math.max(lastStopWidth,signWidth(node,roles.length))}
     })
     const labels=markerPositions(roads,points,width,height,signs)
     const obstacles=[...Object.values(labels).map(label=>label.rect),...roads.map(({tag})=>box(tag.x,tag.y,tag.w,17))]
@@ -223,15 +230,12 @@ function cityLayout(board,narrow,day) {
   return plans[size]
 }
 
-function drawCity(board,state,actions,busy,feedback,narrow,names,history,day,guideEdges,guideTarget) {
+function drawCity(board,state,choices,busy,feedback,narrow,names,history,day,guideEdges,guideTarget) {
   const {points,width,height,roads,labels,scenery}=cityLayout(board,narrow,day)
-  const choices=new Map()
-  const waitIndex=actions.findIndex(action=>action[0]==='wait')
-  if(waitIndex>=0)choices.set(state.node,{index:waitIndex,cost:1})
+  const waitIndex=choices.get(state.node)?.index
   const streets=roads.map(road=>{
     const {edge}=road
-    const index=edge.src===state.node?actions.findIndex(a=>a[0]==='move' && a[1]===edge.dst):-1
-    if(index>=0) choices.set(edge.dst,{index,cost:edge.cost})
+    const index=edge.src===state.node?(choices.get(edge.dst)?.index??-1):-1
     const key=JSON.stringify([edge.src,edge.dst])
     const driven=history.has(key), guided=guideEdges.has(key)
     const cls='world-road'+(index>=0?' is-open':'')+(driven?' is-traveled':'')+(guided?' is-guided':'')
@@ -242,28 +246,35 @@ function drawCity(board,state,actions,busy,feedback,narrow,names,history,day,gui
   })
   const signHits=busy?'':names.filter(name=>choices.has(name.node)).map(({node,w})=>{
     const [x,y]=points[node], {dx,dy}=labels[node]
-    const width=node===state.node?Math.max(w,staySignWidth):w
+    const choice=choices.get(node)
+    const width=Math.max(w,node===state.node?staySignWidth:0,choice.ends?lastStopWidth:0)
     const lot=node!==state.node && scenery.addresses.get(node)
     const building=lot?`<rect class="world-building-hit" x="${lot.x}" y="${lot.y}" width="${lot.w}" height="${lot.h}" rx="5"/>
       <g class="world-building-marker" transform="translate(${lot.x+6} ${lot.y+lot.h-6})"><circle r="6"/><path d="M-3 0h6m-2.5-2.5L3 0 .5 2.5"/></g>`:''
-    return `<g class="world-touch-stop" data-map-action="${choices.get(node).index}" aria-hidden="true">${building}<circle cx="${x}" cy="${y}" r="18"/>
+    return `<g class="world-touch-stop${choice.ends && !choice.gain?' is-empty-ending':''}" data-map-action="${choice.index}" aria-hidden="true">${building}<circle cx="${x}" cy="${y}" r="18"/>
       <rect x="${x+dx-width/2-3}" y="${y+dy-24}" width="${width+6}" height="48" rx="8"/></g>`
   }).join('')
   // Put the current stop after the destinations in keyboard order.
   const ordered=names.filter(n=>n.node!==state.node).concat(names.find(n=>n.node===state.node))
   const stops=ordered.map(name=>stopMark(name,labels[name.node],points[name.node],name.node===state.node,choices.get(name.node),busy,guideTarget))
-  const help=state.terminal?'Shift complete.':'Choose a highlighted stop to travel, or your van to stay for one tick.'
+  const help=state.terminal?'Shift complete.':'Choose a highlighted stop to drive there.'+(waitIndex!==undefined?' Choose your parked van to wait.':'')
   return `<svg class="world-board world-${narrow?'compact':'wide'}" viewBox="0 0 ${width} ${height}" role="group" aria-label="City map. You are at ${esc(state.node)}. ${help}">
-    ${scenery.background}${signHits}${streets.map(s=>s.bed).join('')}${streets.map(s=>s.tag).join('')}${stops.join('')}${courier(state,points[state.node],roads,feedback,waitIndex>=0&&!busy?waitIndex:undefined)}</svg>`
+    ${scenery.background}${signHits}${streets.map(s=>s.bed).join('')}${streets.map(s=>s.tag).join('')}${stops.join('')}${courier(state,points[state.node],roads,feedback,busy?undefined:waitIndex)}</svg>`
 }
 
 export function streetMap(board,state,actions,busy=false,feedback=null,traveled=[],day='',guide=null) {
   const history=new Set(traveled.map(leg=>JSON.stringify(leg)))
   const guideEdges=new Set(guide?.legs.map(leg=>JSON.stringify(leg)))
   const names=board.nodes.map(node=>stopName(board,state,node))
+  const choices=new Map(), currentScore=score(board,state)
+  actions.forEach((action,index)=>{
+    if(action[0]!=='wait-green' && action[0]!=='wait' && action[0]!=='move')return
+    const {state:after}=resolveTurn(board,state,action)
+    choices.set(after.node,{index,cost:after.t-state.t,ends:after.terminal,gain:score(board,after)-currentScore})
+  })
   return '<div class="map-scroller city-map">'+
-    drawCity(board,state,actions,busy,feedback,false,names,history,day,guideEdges,guide?.address)+
-    drawCity(board,state,actions,busy,feedback,true,names,history,day,guideEdges,guide?.address)+'</div>'
+    drawCity(board,state,choices,busy,feedback,false,names,history,day,guideEdges,guide?.address)+
+    drawCity(board,state,choices,busy,feedback,true,names,history,day,guideEdges,guide?.address)+'</div>'
 }
 
 export function roadDetails(board,traveled=[]) {

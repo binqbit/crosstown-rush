@@ -16,11 +16,11 @@ Tap a carried package’s main or alternate address to see the earliest route th
 | --- | --- |
 | Drive | Choose a connected stop by name, on the map or in the list of destinations. The van takes the one-way road to that stop and spends its travel cost. At a signaled crossing you must depart on a listed green tick. Once you leave, you can finish crossing even if the light turns red. |
 | Pick up | Spend one tick to load one package at your stop. It takes one free slot. Driving past leaves it there, so consider whether the one-way streets will let you come back. |
-| Deliver | Choose one or more packages in the van that the stop accepts. Unloading them together takes one tick, awards each package’s payment and frees its slot. You can keep a package aboard for another address. |
-| Stay here | Choose your parked van or **Stay here** to spend one tick at the current stop. Waiting can bring a later green within reach. Reading the map and comparing destinations use no ticks. |
+| Deliver | At the main address the van automatically hands over the parcel, spends one tick and credits its price. Main-address parcels for the same stop unload together. At an alternate address with another paying trip still available, choose whether to accept the smaller payment or keep the parcel. On the last opportunity, all accepted parcels unload together. |
+| Wait for green | At a red crossing, the wait button shows the ticks until the next usable green. One tap advances the clock by that amount. You can still choose another open road. |
 | Finish | End the shift immediately and keep the points already earned. Finishing takes no ticks. |
 
-The shift also ends when you use the last tick. On a 42-tick map, arriving at tick 41 leaves exactly one tick to unload both packages if the stop accepts them. Arriving at tick 42 leaves them aboard. A move that would take you past the limit or onto a red crossing is unavailable and costs nothing.
+The shift ends automatically when time runs out or when no remaining parcel can earn points from your position. The check includes parcels you could still pick up and crossings that open later. On a 42-tick map, arriving at tick 41 leaves one tick to unload. Arriving at tick 42 leaves the parcels aboard. The destination button includes unloading time and warns when the trip ends the shift.
 
 ## How delivery points are chosen and counted
 
@@ -48,9 +48,9 @@ On the tutorial map, every full delivery pays 100. You leave Depot carrying A fo
 | --- | --- | ---: |
 | Pick up B at Market, unload A at Exchange, then deliver B to Library. | Tick 30 | 100 + 100 = **200** |
 | Pass B at Market. At Exchange, unload A and load C and D. Reach Bridge at tick 25, cross to Harbor and unload both together. | Tick 39 | 100 + 100 + 100 = **300** |
-| Take that same two-package route but spend two extra ticks waiting along the way. Reach the light at tick 27, after the last green departure at 26. Take the recovery road and unload both. | Tick 39 | 100 + 40 + 40 = **180** |
+| Take the same two packages to Bridge, then choose the shorter road to Shelter. Both parcels pay their alternate price there and the shift closes. | Tick 37 | 100 + 40 + 40 = **180** |
 
-The last two routes finish at exactly the same time. The 120-point difference comes entirely from where the two packages were delivered.
+The Shelter route finishes two ticks earlier. Harbor earns 120 more points because both parcels reach their main address.
 
 ## Where the next city comes from
 

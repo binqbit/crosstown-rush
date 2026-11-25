@@ -1,6 +1,6 @@
 # Crosstown Rush
 
-Crosstown Rush is a daily courier puzzle for Reddit. Everyone gets the same city map and one van with two cargo slots. Read the traffic lights, choose which packages to carry, and deliver as much value as you can before your shift ends.
+Crosstown Rush is a daily courier puzzle for Reddit. Everyone gets the same city map and one van with two cargo slots. Choose which packages to pick up and tap the next stop. Your van delivers automatically at the main address. A road into a dead end shows what it will pay before you commit.
 
 The clock advances when you act, not while you think. Take the nearby package for a reliable score, or leave room for a higher-value run across town. Compare routes on the daily leaderboard, then return to old maps for practice or to try a separate challenge shaped by a top player.
 

@@ -59,11 +59,11 @@ function lessonTicket(featured) {
   return '<section class="dispatch-job" aria-labelledby="lesson-title">'+
     '<p class="dispatch-section-label">'+icon('box')+'Driving lesson</p>'+
     '<h2 id="lesson-title">Make your first delivery</h2>'+
-    '<p class="dispatch-job-copy">Your first parcel is already in the van. Follow the road to its address, then unload to earn points.</p>'+
+    '<p class="dispatch-job-copy">Your van already carries a parcel for Exchange. Choose which roads to drive and which parcels to pick up. The van delivers automatically at the address.</p>'+
     '<ol class="dispatch-route" aria-label="Tutorial delivery route">'+
       '<li><span class="dispatch-route-mark">'+icon('van')+'</span><span><b>'+esc(tutorial.start)+'</b><small>Start here</small></span></li>'+
       '<li><span class="dispatch-route-mark">'+icon('pin')+'</span><span><b>Market</b><small>Drive through</small></span></li>'+
-      '<li><span class="dispatch-route-mark">'+icon('flag')+'</span><span><b>'+esc(parcel.drop)+'</b><small>Unload · '+parcel.value+' pts</small></span></li></ol>'+
+      '<li><span class="dispatch-route-mark">'+icon('flag')+'</span><span><b>'+esc(parcel.drop)+'</b><small>Auto-deliver · '+parcel.value+' pts</small></span></li></ol>'+
     '<div class="dispatch-job-actions">'+link('#tutorial','Play tutorial',primary,'arrow')+
       '<span>Your ranked attempt stays available.</span></div></section>'
 }
@@ -84,7 +84,7 @@ export function home(today,notice) {
     '<div class="dispatch-stage"><div class="dispatch-scene"><img class="dispatch-art" src="'+cover+'" alt="" fetchpriority="high">'+
     '<div class="dispatch-billing"><p class="dispatch-kicker"><span></span>Daily courier puzzle</p>'+
     '<h1 id="dispatch-title" class="dispatch-title">Crosstown <em>Rush</em></h1>'+
-    '<p class="dispatch-goal">Deliver parcels for points. The clock advances when you act.</p></div></div>'+
+    '<p class="dispatch-goal">Choose your cargo and your route. Each delivery earns points before time runs out.</p></div></div>'+
     '<div class="dispatch-orders">'+(rankedFirst?rankedTicket(today,true)+lessonTicket(false):lessonTicket(true)+rankedTicket(today,false))+'</div></div></div>'
 }
 

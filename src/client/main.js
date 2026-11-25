@@ -5,10 +5,11 @@ import '@fontsource/dm-sans/latin-500.css'
 import '@fontsource/dm-sans/latin-700.css'
 import './style.css'
 import badge from './assets/badge.svg'
-import {initialState,legalActions,applyAction,score} from '../game/rules.js'
+import {initialState,applyAction,score,CARRIED} from '../game/rules.js'
+import {resolveTurn,settleTurn,replayTurns} from '../game/player-turn.js'
 import {tutorial} from '../game/tutorial.js'
 import {esc,icon,btn,link} from './view.js'
-import {describe,shiftView} from './shift.js'
+import {describe,shiftView,turnChoices} from './shift.js'
 import {home,heading,standings,archive,archiveDay,rememberTutorialDelivery,rememberRankedCourier} from './dispatch.js'
 
 const content=document.querySelector('#content')
@@ -82,13 +83,12 @@ function scheduleDate() {
   },delay)
 }
 
-function localKey(){return 'crosstown/shift/v1/'+route.map(encodeURIComponent).join('/')}
-function saveLocal() {
-  if(!run||run.mode==='ranked')return
-  try{sessionStorage.setItem(localKey(),JSON.stringify(run.actions))}catch{/* Browser storage is optional for practice. */}
+function savedRouteKey(){return 'crosstown/shift/v1/'+route.map(encodeURIComponent).join('/')}
+function localKey(){return savedRouteKey()+(route[0]==='author'?'/auto-delivery':'')}
+function saveLocal(actions) {
+  try{sessionStorage.setItem(localKey(),JSON.stringify(actions))}catch{/* Browser storage is optional for practice. */}
 }
-function restoreRoute(board,actions) {
-  let state=initialState(board)
+function restoreRoute(board,actions,state=initialState(board)) {
   const log=[]
   for(const action of actions){
     const previous=state
@@ -97,13 +97,37 @@ function restoreRoute(board,actions) {
   }
   return {state,actions,log}
 }
-function makeLocal(board,mode,day='',editId='',editLabel='') {
-  const trial={board,mode,day,editId,editLabel}
+function newLocalRoute(board) {
+  return restoreRoute(board,settleTurn(board,initialState(board)).actions)
+}
+function makeLocal(board,mode,{day='',editId='',editLabel='',restartCompleted=false}={}) {
+  let saved=restoreRoute(board,[])
+  let changed=false
   try{
-    const stored=JSON.parse(sessionStorage.getItem(localKey())||'[]')
-    if(Array.isArray(stored)&&stored.length<=board.H+1)return {...trial,...restoreRoute(board,stored)}
+    const data=sessionStorage.getItem(localKey())??(mode==='author'?sessionStorage.getItem(savedRouteKey()):null)
+    const stored=JSON.parse(data||'[]')
+    if(Array.isArray(stored)&&stored.length<=board.H+1)saved=restoreRoute(board,stored)
   } catch { /* An invalid local save starts a new practice run. */ }
-  return {...trial,...restoreRoute(board,[])}
+  if(restartCompleted && saved.state.terminal){
+    saved=newLocalRoute(board)
+    changed=true
+  }
+  const settled=settleTurn(board,saved.state)
+  if(settled.actions.length){
+    saved.actions.push(...settled.actions)
+    saved.log.push(...restoreRoute(board,settled.actions,saved.state).log)
+    saved.state=settled.state
+    changed=true
+  }
+  if(mode==='author' && saved.actions.length){
+    try{replayTurns(board,saved.actions)}catch{
+      saved=newLocalRoute(board)
+      notice='Automatic delivery is now part of this map. Drive a new route to demonstrate your remix.'
+      changed=true
+    }
+  }
+  if(changed)saveLocal(saved.actions)
+  return {board,mode,day,editId,editLabel,...saved}
 }
 function makeRanked(data) {
   const {board,actions,day,difficulty,state,sequence}=data
@@ -120,7 +144,7 @@ function rememberFocus(state=run?.state) {
   if(el.dataset.do)return {command:el.dataset.do}
   if(!el.matches(controls) || !run)return null
   const kind=el.hasAttribute('data-map-action')?'data-map-action':'data-action'
-  const action=legalActions(run.board,state)[Number(el.getAttribute(kind))]
+  const action=turnChoices(run.board,state)[Number(el.getAttribute(kind))]
   return action?{kind,action}:null
 }
 
@@ -145,7 +169,7 @@ function drawShift({focus,feedback}={}) {
   }else if(focus?.command){
     target=content.querySelector('[data-do="'+CSS.escape(focus.command)+'"]')
   }else if(focus?.kind){
-    const actions=legalActions(run.board,run.state)
+    const actions=turnChoices(run.board,run.state)
     const index=actions.findIndex(action=>JSON.stringify(action)===JSON.stringify(focus.action))
     const selector=focus.kind==='data-map-action'?'[data-map-action][tabindex="0"]':'button[data-action]'
     const visible=[...content.querySelectorAll(selector)].filter(el=>el.getClientRects().length)
@@ -174,12 +198,8 @@ async function navigate() {
   content.innerHTML='<div class="page"><p class="loading">Opening dispatch…</p></div>'
   try {
     if(section==='tutorial') {
-      run=makeLocal(tutorial,'tutorial')
+      run=makeLocal(tutorial,'tutorial',{restartCompleted:previousSection==='daily'})
       if(score(tutorial,run.state)>0)rememberTutorialDelivery()
-      if(previousSection==='daily' && run.state.terminal){
-        Object.assign(run,restoreRoute(tutorial,[]))
-        saveLocal()
-      }
       drawShift()
     } else if(section==='daily') {
       let issue=''
@@ -204,17 +224,17 @@ async function navigate() {
       run=makeRanked(data);rememberRankedCourier();drawShift()
     } else if(section==='practice') {
       const result=await api(dayKey(day)+'/practice');if(token!==revision)return
-      run=makeLocal(result.board,section,day)
+      run=makeLocal(result.board,section,{day})
       run.difficulty=result.difficulty
       drawShift()
     } else if(section==='bonus') {
       const result=await api(dayKey(day)+'/remixes/'+encodeURIComponent(value));if(token!==revision)return
-      run=makeLocal(result.board,section,day,value,result.label);run.author=result.author;drawShift()
+      run=makeLocal(result.board,section,{day,editId:value,editLabel:result.label});run.author=result.author;drawShift()
     } else if(section==='author'){
       const result=await api(dayKey(day)+'/remixes');if(token!==revision)return
       const edit=result.eligible&&result.edits.find(e=>e.id===value)
       if(!edit)throw Error('This remix invitation is unavailable. Open the archived shift to see published maps.')
-      run=makeLocal(edit.board,section,day,value,edit.label);drawShift()
+      run=makeLocal(edit.board,section,{day,editId:value,editLabel:edit.label});drawShift()
     } else { throw Error('This dispatch was not found.') }
     if(token===revision) {
       const title=content.querySelector('h1')?.textContent
@@ -252,7 +272,7 @@ async function takeAction(action,focus) {
   const token=revision,prev=run.state
   const text=describe(run.board,prev,action)[0]
   const initialFocus=document.activeElement
-  let feedback,syncTimer
+  let feedback,syncTimer,steps
   notice='';confirm=false;busy=true
   try {
     if(run.mode==='ranked'){
@@ -265,21 +285,26 @@ async function takeAction(action,focus) {
       },250)
       const latest=await api(dayKey(run.day)+'/action',{sequence:run.sequence,action})
       if(token!==revision)return
+      steps=latest.actions.slice(run.actions.length)
       run.state=latest.state
       run.sequence=latest.sequence
       run.actions=latest.actions
-      run.log.push(text)
       if(today)today.attempt={sequence:latest.sequence,terminal:latest.state.terminal,points:latest.points}
     }else{
-      run.state=applyAction(run.board,prev,action)
-      run.actions.push(action);run.log.push(text);saveLocal()
+      const turn=resolveTurn(run.board,prev,action)
+      steps=turn.actions
+      run.state=turn.state
+      run.actions.push(...steps);saveLocal(run.actions)
     }
+    run.log.push(...restoreRoute(run.board,steps,prev).log)
     const points=score(run.board,run.state)
     const gain=points-score(run.board,prev)
     if(run.mode==='tutorial' && gain>0)rememberTutorialDelivery()
-    if(action[0]==='drop' && action.slice(1).includes(run.guide?.id))delete run.guide
-    feedback={action,from:prev,to:run.state,gain}
-    announcer.textContent=text+'. '+(gain?'Earned '+gain+' points. ':'')+(run.state.terminal?'Shift complete.':'At '+run.state.node+'. '+(run.board.H-run.state.t)+' ticks left.')+' '+points+' points total.'
+    if(run.guide && !run.board.parcels.some((p,i)=>p.id===run.guide.id && run.state.status[i]===CARRIED))delete run.guide
+    feedback={action,actions:steps,from:prev,to:run.state,gain}
+    const delivered=steps.filter(a=>a[0]==='drop').flatMap(a=>a.slice(1))
+    announcer.textContent=text+'. '+(gain?'Delivered '+delivered.join(' and ')+' at '+run.state.node+' for '+gain+' points. ':'')+
+      (run.state.terminal?'Shift complete.':'At '+run.state.node+'. '+(run.board.H-run.state.t)+' ticks left.')+' '+points+' points total.'
   } catch(error) {
     if(token!==revision)return
     notice=networkMessage(error)
@@ -346,14 +371,15 @@ function handle(el,event){
   }
   if(cmd==='zoom'){zoom=!zoom;drawShift({focus});return}
   if(cmd==='restart'&&run.mode!=='ranked'){
-    run.state=initialState(run.board);run.log=[];run.actions=[];run.guide=null;notice='';confirm=false;saveLocal();drawShift({focus:focus?{first:true}:null});window.scrollTo(0,0);return
+    Object.assign(run,newLocalRoute(run.board))
+    run.guide=null;notice='';confirm=false;saveLocal(run.actions);drawShift({focus:focus?{first:true}:null});window.scrollTo(0,0);return
   }
   if(cmd==='publish')return void publish()
   if(cmd==='confirm-finish')return void takeAction(['finish'],focus)
   if(cmd==='cancel-finish'){confirm=false;drawShift({focus:{kind:'data-action',action:['finish']}});return}
   const index=el.dataset.action??el.dataset.mapAction
   if(index!==undefined && !run.state.terminal){
-    const action=legalActions(run.board,run.state)[Number(index)]
+    const action=turnChoices(run.board,run.state)[Number(index)]
     if(!action)return
     if(event.type==='click' && event.detail>0){
       const signature=JSON.stringify(action)

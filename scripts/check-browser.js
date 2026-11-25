@@ -8,7 +8,8 @@ import { constants } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 import { localServer } from '../src/platform/local.js';
-import { initialState, applyAction, legalActions, score } from '../src/game/rules.js';
+import { initialState, score } from '../src/game/rules.js';
+import { resolveTurn } from '../src/game/player-turn.js';
 import { tutorial } from '../src/game/tutorial.js';
 import { getPrepared } from '../src/content/calendar.js';
 
@@ -60,11 +61,17 @@ try {
     const {x,y,width,height}=await locator.boundingBox();
     return [x+width/2,y+height/2];
   }
+  function choice(action) {
+    const [kind,...items]=action;
+    const options=page.locator('button.trip-action.is-'+(kind==='wait-green'?'wait':kind));
+    if(kind==='move')return options.getByText('Drive to '+items[0],{exact:true});
+    if(kind==='pick')return options.getByText('Pick up '+items[0],{exact:true});
+    return items.length ? options.filter({hasText:items.join(' + ')}).first() : options;
+  }
   async function drive(board,state,actions) {
     for(const action of actions){
-      const next=applyAction(board,state,action);
-      const index=legalActions(board,state).findIndex(a=>JSON.stringify(a)===JSON.stringify(action));
-      await page.locator('button[data-action="'+index+'"]').click();
+      const {state:next}=resolveTurn(board,state,action);
+      await choice(action).click();
       if(action[0]==='finish') await page.locator('[data-do="confirm-finish"]').click();
       if(next.terminal) {
         await page.locator('.receipt').waitFor();
@@ -77,12 +84,27 @@ try {
     }
     return state;
   }
+  // Witnesses are raw replays. Submit the player's decisions and verify the
+  // browser and service supply the automatic steps in the same sequence.
+  function decisions(board,replay) {
+    let state=initialState(board), offset=0;
+    const intents=[];
+    while(offset<replay.length) {
+      const action=replay[offset][0]==='wait' ? ['wait-green'] : replay[offset];
+      const turn=resolveTurn(board,state,action);
+      assert.deepEqual(turn.actions,replay.slice(offset,offset+turn.actions.length));
+      offset+=turn.actions.length;
+      intents.push(action);
+      state=turn.state;
+    }
+    return intents;
+  }
   await page.goto(origin);
   await page.locator('[data-do="start"]').waitFor();
   await shot('dispatch'); await noOverflow();
   await page.locator('.dispatch-job').getByRole('link',{name:'Play tutorial'}).click();
   await page.getByRole('heading',{name:'Your first delivery',exact:true}).waitFor();
-  const short=[['move','Market'],['pick','B'],['move','Exchange'],['drop','A'],['move','Library'],['drop','B'],['finish']];
+  const short=[['move','Market'],['pick','B'],['move','Exchange'],['move','Library']];
   const city=page.locator('.world-board:visible');
   async function checkDriven(expected){
     const actual=await city.locator('[data-road-from].is-traveled').evaluateAll(roads=>
@@ -97,21 +119,20 @@ try {
   }
   const places=page.getByRole('group',{name:'Where next?'});
   const marketCard=places.getByRole('button',{name:/Market/});
-  const stayCard=places.getByRole('button',{name:/Stay here/i});
+  assert.equal(await page.locator('button.is-wait').count(),0,'There is no reason to wait at Depot');
   for(const width of [280,320,390,768,1230]){
     await page.setViewportSize({width,height:844});
     await noOverflow();
     assert.equal(await city.count(),1);
-    for(const choice of [marketCard,stayCard]){
-      const bounds=await choice.boundingBox();
-      assert.ok(bounds && bounds.y>=0 && bounds.y+bounds.height<=844,'Named destination and Stay here are on screen at '+width+'px');
+    {
+      const bounds=await marketCard.boundingBox();
+      assert.ok(bounds && bounds.y>=0 && bounds.y+bounds.height<=844,'Named destination is on screen at '+width+'px');
       assert.ok(bounds.height>=44 && bounds.width>=44,'Turn choices fit a fingertip');
       if(width<=390)assert.ok(bounds.y+bounds.height<=(await city.boundingBox()).y,'Mobile turn choices appear before the map');
     }
   }
   assert.match(await marketCard.innerText(),/5 ticks/i);
   assert.match(await marketCard.innerText(),/Optional pickup · B for Library/i);
-  assert.match(await stayCard.innerText(),/1 tick/i);
   const cargo=await page.locator('.trip-slots').innerText();
   const ticksLeft=page.locator('[data-ticks-left]');
   const guide=page.getByRole('region',{name:'Route preview'});
@@ -119,7 +140,7 @@ try {
   await parcelA.focus();
   await parcelA.press('Enter');
   assert.match(await guide.innerText(),/Depot.*Market.*Exchange/s);
-  assert.match(await guide.innerText(),/14 ticks to arrive.*1 tick to deliver/s);
+  assert.match(await guide.innerText(),/14 ticks.*tick 15/s);
   assert.match(await marketCard.innerText(),/On your route to Exchange/);
   assert.equal(await city.locator('[data-road-from].is-guided').count(),2);
   assert.equal(await city.locator('.world-stop.is-guide-target .world-sign text').first().textContent(),'Exchange');
@@ -135,16 +156,10 @@ try {
   assert.equal(await city.locator('.world-road[data-map-action], .world-road [data-map-action]').count(),0);
   assert.equal(await city.getByRole('button',{name:/Library/}).count(),0,'A distant stop cannot spend a turn');
 
-  await city.getByRole('button',{name:/Stay.*Depot/i}).waitFor();
   await page.touchscreen.tap(...await center(city.locator('.world-courier')));
-  assert.equal(await ticksLeft.getAttribute('data-ticks-left'),String(tutorial.H-1),'Tapping the parked van spends one tick');
-  await stayCard.press('Space');
-  assert.equal(await ticksLeft.getAttribute('data-ticks-left'),String(tutorial.H-2),'Stay spends exactly one further tick');
-  assert.equal(await page.locator('.trip-stop h2').innerText(),tutorial.start);
-  assert.equal(await page.locator('[data-score]').getAttribute('data-score'),'0');
+  assert.equal(await ticksLeft.getAttribute('data-ticks-left'),String(tutorial.H),'Tapping the parked van at Depot spends no ticks');
   assert.equal(await page.locator('.trip-slots').innerText(),cargo);
   await checkDriven([]);
-  const waited=applyAction(tutorial,applyAction(tutorial,initialState(tutorial),['wait']),['wait']);
   await page.emulateMedia({reducedMotion:'no-preference'});
   const market=city.getByRole('button',{name:/Market.*5 ticks/i});
   await market.focus();
@@ -167,7 +182,7 @@ try {
   });
   assert.ok(traveled.start>1 && traveled.end>1 && traveled.parked<.5,'Van travels along the selected road and parks at the marked stop');
   assert.ok(await page.evaluate(()=>document.activeElement.matches('.world-stop[data-map-action]')),'Keyboard stays on available stops');
-  const firstMove=applyAction(tutorial,waited,short[0]);
+  const firstMove=resolveTurn(tutorial,initialState(tutorial),short[0]).state;
   await checkDriven([['Depot','Market']]);
   assert.equal(await city.getByRole('button',{name:/Depot/}).count(),0,'A one-way trip does not unlock the reverse trip');
   await page.setViewportSize(portrait);
@@ -181,27 +196,29 @@ try {
   assert.equal(await page.locator('.world-effect').count(),0);
   // At this width the junction keeps its screen position between the two taps.
   await page.setViewportSize({width:1230,height:850});
-  const exchange=city.getByRole('button',{name:/Exchange.*9 ticks/i});
+  const exchange=city.getByRole('button',{name:/Exchange.*10 ticks.*100 points/i});
   const junction=await center(exchange.locator('.world-junction'));
   await page.touchscreen.tap(...junction);
   await page.touchscreen.tap(...junction);
   assert.equal(await page.locator('.world-courier animateMotion').count(),0);
   assert.equal(await page.locator('.trip-stop h2').innerText(),'Exchange');
-  const atExchange=applyAction(tutorial,firstPickup,short[2]);
+  const atExchange=resolveTurn(tutorial,firstPickup,short[2]).state;
   assert.equal(await ticksLeft.getAttribute('data-ticks-left'),String(tutorial.H-atExchange.t),'Second tap on arrival does not spend a stay');
   assert.equal(await places.locator('button.is-move').count(),2);
   const libraryCard=places.getByRole('button',{name:/Library/});
-  assert.match(await libraryCard.innerText(),/13 ticks/i);
-  assert.match(await libraryCard.innerText(),/Deliver B.*100 pts/i);
+  assert.match(await libraryCard.innerText(),/14 ticks.*13 drive.*1 unload/is);
+  assert.match(await libraryCard.innerText(),/100/);
+  assert.match(await libraryCard.innerText(),/last stop|shift ends|end of shift/i);
   assert.match(await places.getByRole('button',{name:/Bridge/}).innerText(),/8 ticks/i);
-  await parcelA.click();
-  assert.match(await guide.innerText(),/Deliver A here for 100 points/);
-  const unloaded=await drive(tutorial,atExchange,[short[3]]);
-  assert.equal(await guide.count(),0);
+  assert.equal(await parcelA.count(),0,'A automatically leaves the van at Exchange');
+  assert.equal(await page.locator('[data-score]').getAttribute('data-score'),'100');
+  assert.equal(await page.locator('button.is-drop').count(),0);
   await page.getByRole('link',{name:'Open daily dispatch'}).waitFor();
   await libraryCard.click();
-  assert.equal(await page.locator('.trip-stop h2').innerText(),'Library');
-  await drive(tutorial,applyAction(tutorial,unloaded,short[4]),short.slice(5));
+  await page.locator('.receipt').waitFor();
+  assert.match(await page.locator('.receipt h2').innerText(),/^200\s/);
+  assert.match(await page.locator('.receipt').innerText(),/Library/);
+  assert.equal(await page.locator('button.is-wait').count(),0);
   await page.locator('#route-review > summary').click();
   assert.equal(await city.getByRole('button').count(),0,'Completed map is view-only');
   await checkDriven([['Depot','Market'],['Market','Exchange'],['Exchange','Library']]);
@@ -216,9 +233,8 @@ try {
   await page.touchscreen.tap(...building);
   assert.equal(await page.locator('.trip-stop h2').innerText(),'Market');
   assert.equal(await ticksLeft.getAttribute('data-ticks-left'),String(tutorial.H-5));
-  const detour=[['pick','B'],['move','Exchange'],['drop','A'],['pick','C'],['move','Bridge']];
-  const fromMarket=applyAction(tutorial,initialState(tutorial),short[0]);
-  const atBridge=await drive(tutorial,fromMarket,detour);
+  const detour=[['pick','B'],['move','Exchange'],['pick','C'],['move','Bridge']];
+  const atBridge=await drive(tutorial,firstMove,detour);
   const bAddress=page.locator('button[data-parcel="B"][data-kind="drop"]');
   await bAddress.click();
   assert.match(await guide.innerText(),/one-way streets from Bridge do not lead to Library/);
@@ -226,10 +242,9 @@ try {
   await page.locator('button[data-parcel="C"][data-kind="recovery"]').click();
   assert.match(await guide.innerText(),/Bridge.*Shelter/s);
   assert.equal(await city.locator('[data-road-from="Bridge"][data-road-to="Shelter"].is-guided').count(),1);
-  await drive(tutorial,atBridge,[['wait'],['wait']]);
-  await page.locator('button[data-parcel="C"][data-kind="drop"]').click();
-  assert.match(await guide.innerText(),/No route reaches this address in time to unload/);
-  await page.getByRole('link',{name:'Open daily dispatch'}).click();
+  await drive(tutorial,atBridge,[['move','Shelter']]);
+  assert.match(await page.locator('.receipt h2').innerText(),/^140\s/);
+  await page.locator('.receipt a[href="#daily"]').click();
   assert.equal((await (await context.request.get(origin+'/api/today')).json()).attempt,null);
   await page.setViewportSize(portrait);
   await page.locator('[data-do="start"]').waitFor(); await shot('dispatch-mobile'); await noOverflow();
@@ -243,8 +258,8 @@ try {
   const filter='**/api/days/*/action';
   await page.route(filter,async route=>{await hold;await route.continue()},{times:1});
   const pending=page.waitForRequest(isRankedAction);
-  const firstIndex=legalActions(board,initialState(board)).findIndex(a=>JSON.stringify(a)===JSON.stringify(witness.route[0]));
-  await page.locator('button[data-action="'+firstIndex+'"]').click();
+  const route=decisions(board,witness.route);
+  await choice(route[0]).click();
   await pending;
   try {
     await page.locator('.shift-sync:visible').waitFor();
@@ -253,7 +268,7 @@ try {
     assert.equal(await page.locator('.trip-stop h2').innerText(),board.start);
     await checkDriven([]);
   } finally {release();}
-  let state=applyAction(board,initialState(board),witness.route[0]);
+  let state=resolveTurn(board,initialState(board),route[0]).state;
   await page.waitForFunction(left=>document.querySelector('[data-ticks-left]')?.dataset.ticksLeft===String(left),board.H-state.t);
   await shot('ranked-mobile'); await noOverflow();
   await page.reload();
@@ -262,19 +277,21 @@ try {
   const firstLeg=witness.route[0][0]==='move'?[[board.start,state.node]]:[];
   await checkDriven(firstLeg);
   await page.route(filter,route=>route.fulfill({status:503,json:{error:'Dispatch temporarily unavailable.'}}),{times:1});
-  await page.locator('button.is-wait').click();
+  await choice(route[1]).click();
   await page.getByRole('alert').getByText(/confirmed position is shown/).waitFor();
   assert.equal(await page.locator('[data-ticks-left]').getAttribute('data-ticks-left'),String(board.H-state.t));
   assert.equal(await page.locator('.trip-stop h2').innerText(),state.node);
   await checkDriven(firstLeg);
-  const stop=witness.route.findIndex(a=>a[0]==='drop')+1;
-  state=await drive(board,state,witness.route.slice(1,stop));
+  for(const action of route.slice(1)){
+    if(score(board,state)>0)break;
+    state=await drive(board,state,[action]);
+  }
   await drive(board,state,[['finish']]);
   const official=score(board,state);
   await page.getByRole('link',{name:'Try another route'}).click();
   await page.getByRole('heading',{name:'Practice shift',exact:true}).waitFor();
   await checkDriven([]);
-  await drive(board,initialState(board),witness.route);
+  await drive(board,initialState(board),route);
   assert.ok(witness.optimum>official);
   const standings=await (await context.request.get(origin+'/api/days/'+day+'/standings')).json();
   assert.deepEqual([standings.total,standings.mine.rank,standings.mine.points],[1,1,official]);
@@ -282,11 +299,11 @@ try {
   clock=Date.parse(tomorrow+'T00:00:01Z');
   await page.getByRole('navigation').getByRole('link',{name:'Archive'}).click();
   await page.locator('a[href="#archive/'+day+'"]').click();
-  const choice=pack.edits[0];
-  await page.locator('a[href="#author/'+day+'/'+choice.id+'"]').click();
+  const remix=pack.edits[0];
+  await page.locator('a[href="#author/'+day+'/'+remix.id+'"]').click();
   await page.getByRole('heading',{name:'Remix workshop',exact:true}).waitFor();
-  const edit=witness.edits.find(e=>e.id===choice.id);
-  await drive(choice.board,initialState(choice.board),edit.route);
+  const edit=witness.edits.find(e=>e.id===remix.id);
+  await drive(remix.board,initialState(remix.board),decisions(remix.board,edit.route));
   await page.locator('[data-do="publish"]').click();
   await page.getByRole('heading',{name:'Bonus remix',exact:true}).waitFor();
   const url=page.url();
@@ -323,7 +340,8 @@ try {
     return stop && stop.textContent!==start;
   },from);
   const to=await page.locator('.trip-stop h2').innerText();
-  await staleTab.locator('button.is-wait').click();
+  await staleTab.locator('button.is-finish').click();
+  await staleTab.locator('[data-do="confirm-finish"]').click();
   await staleTab.getByRole('alert').getByText(/latest confirmed position has been restored/).waitFor();
   assert.equal(await staleTab.locator('.trip-stop h2').innerText(),to);
   const syncedTrail=staleTab.locator('.world-board:visible [data-road-from].is-traveled');
@@ -343,6 +361,47 @@ try {
   assert.notEqual(nextCity.scenery,generated.scenery);
   assert.notDeepEqual(nextCity.roads,generated.roads);
   await checkDriven([]);
+
+  // A controlled archive map puts the same parcel at an optional offer, then
+  // at a red light. Exercise accepting the offer and driving past it for more.
+  const practiceDay='2000-01-01';
+  const fixture={start:'Depot',H:16,nodes:['Depot','Shelter','Bridge','Harbor','Yard'],
+    edges:[{src:'Depot',dst:'Shelter',cost:2,windows:[]},{src:'Shelter',dst:'Bridge',cost:2,windows:[]},
+      {src:'Bridge',dst:'Harbor',cost:3,windows:[[9,14]]},{src:'Depot',dst:'Yard',cost:3,windows:[]}],
+    parcels:[{id:'A',origin:'Depot',drop:'Harbor',value:100,recovery:'Shelter',partial:40}]};
+  await page.route('**/api/days/'+practiceDay+'/practice',r=>r.fulfill({json:{board:fixture,difficulty:'entry',day:practiceDay}}));
+  await page.goto(origin+'/#practice/'+practiceDay);
+  const atOffer=await drive(fixture,initialState(fixture),[['move','Shelter']]);
+  assert.equal(await page.locator('[data-score]').getAttribute('data-score'),'0');
+  assert.match(await page.locator('button.is-drop').innerText(),/40/);
+  await drive(fixture,atOffer,[['drop','A']]);
+  await page.locator('[data-do="restart"]').click();
+  const atSignal=await drive(fixture,initialState(fixture),[['move','Shelter'],['move','Bridge']]);
+  const red=page.locator('button.is-wait');
+  assert.match(await red.innerText(),/5 ticks/);
+  await red.focus();
+  await red.press('Space');
+  await page.waitForFunction(()=>document.querySelector('[data-ticks-left]')?.dataset.ticksLeft==='7');
+  assert.equal(await red.count(),0,'Waiting disappears once the crossing is green');
+  await drive(fixture,resolveTurn(fixture,atSignal,['wait-green']).state,[['move','Harbor']]);
+  assert.match(await page.locator('.receipt').innerText(),/100 points/);
+
+  await page.locator('[data-do="restart"]').click();
+  await drive(fixture,initialState(fixture),[['finish']]);
+
+  // An old tutorial save reached Library without pressing the former Deliver
+  // or Finish buttons. Opening it from dispatch must offer the earned results.
+  await page.evaluate(()=>{
+    sessionStorage.clear();
+    sessionStorage.setItem('crosstown/shift/v1/tutorial',JSON.stringify([
+      ['move','Market'],['pick','B'],['move','Exchange'],['drop','A'],['move','Library']
+    ]));
+  });
+  await page.goto(origin+'/#daily');
+  await page.getByRole('link',{name:'Play tutorial'}).click();
+  await page.locator('.receipt').waitFor();
+  await page.reload();
+  assert.match(await page.locator('.receipt h2').innerText(),/^200\s/);
   assert.deepEqual(errors,[]);
   console.log('Browser passed. Tutorial 200, ranked '+official+', practice '+witness.optimum+', touch and keyboard, 280–1230px layouts, confirmed road history on reload, archive, published remix and generated daily rollover for two couriers.');
 } finally {

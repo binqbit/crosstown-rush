@@ -16,7 +16,7 @@ The client lays out each directed street and fits buildings and greenery into th
 
 ## Keeping the ranked shift
 
-The server records the account’s first start and confirms moves in order. Each action includes the number of already confirmed moves. Repeating a request after a lost reply recovers the same shift, including when a second tab already advanced it. The server derives points by replaying the route with the rules attached to the city.
+The server records the account’s first start and confirms decisions in order. A trip, its automatic deliveries and any automatic finish are saved together. Waiting for a light records the ticks it used. Each request carries the number of confirmed steps. Retrying one returns the same outcome, including when a second tab has already advanced. The server calculates points from the recorded route. When resuming an older unfinished shift, it keeps the confirmed steps and settles any pending handover or finish.
 
 The intake record binds a complete action to its account, date, sequence and receipt time. At UTC midnight, intake for the old day closes. Its standings can stay provisional while the server processes actions accepted before the cutoff. Finalization freezes the score needed for an editing reward. Every account ranked first through third, including ties, can publish one certified edit with its own demonstrated route.
 

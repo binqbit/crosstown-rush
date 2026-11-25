@@ -8,17 +8,17 @@ The city is built from its streets. Houses and shops line the roads, with trees 
 
 ## 2. Load, drive, and deliver
 
-Start with a package already in the van. To move, choose a nearby stop by name in **Where next?** or tap its highlighted sign on the map. Each choice shows how many ticks the trip takes. To spend one tick at your current stop, choose **Stay here** or tap your parked van. This can let you catch a green light.
+Start with a package already in the van. Choose a stop under **Where next?** or tap its highlighted map sign. Each choice shows what the trip costs, which deliveries it will make, and whether it ends the shift. At a red crossing, **Wait for green** advances the clock to the next usable opening in one tap.
 
-Tap an address under **In your van** to preview the route. For your first tutorial delivery, the ticket says **Exchange · 100 pts**. The route goes through Market. Drive to Market, then Exchange, and choose **Deliver A** to earn the 100 points. Opening the route or reading the map uses no ticks.
+Tap an address under **In your van** to preview the route. Your first ticket says **Exchange · 100 pts**. Drive to Market, then Exchange. The van hands over A on arrival, spends one tick unloading and credits 100 points. Opening the route or reading the map uses no ticks.
 
 At a pickup, choose whether to load the package or leave the slot free for another job. Loading and unloading each take one tick. After your first paid tutorial delivery you can keep playing or open the daily dispatch.
 
-Delivery earns points and frees a cargo slot. If a planned green window closes before you arrive, a marked recovery drop may accept packages for less than their full value. Taking it is a way to keep the shift productive, not a reset or a penalty on points you already earned.
+An alternate drop pays less. If you can still make another paying trip, you choose whether to accept the offer or keep driving. At the last opportunity the van hands over everything that stop accepts, provided there is one tick to unload.
 
 ## 3. Finish and compare your run
 
-The result shows the points earned and which deliveries succeeded. Your first attempt is the only one eligible for the day’s standings, even if you score higher in practice. The in-game clock is a planning resource, not a measure of how quickly a person reads or taps. You can try a different route and review where the first one lost an opportunity.
+When the clock runs out or no further delivery can earn points, the shift ends automatically. The receipt shows your deliveries and total score. Only your first attempt counts in the day’s standings.
 
 ## 4. Return when the day closes
 
