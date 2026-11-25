@@ -32,6 +32,18 @@ function shuffle(items,roll) {
 
 function vary(source,roll) {
   const board=structuredClone(source.board);
+  // A fork can end in two separate districts, or have a one-way street between
+  // them. The latter lets a courier serve one branch and still reach the other.
+  // Keep the timed crossing itself intact. Qualification checks the new route.
+  if (roll(2)===0) {
+    const connections=[];
+    for (const left of board.edges) for (const right of board.edges) {
+      if (left.src!==right.src || left.dst===right.dst || left.windows.length || right.windows.length) continue;
+      if (board.edges.some(e=>e.src===left.dst && e.dst===right.dst)) continue;
+      connections.push({src:left.dst,dst:right.dst,cost:Math.max(2,Math.round((left.cost+right.cost)/2)),windows:[]});
+    }
+    if(connections.length) board.edges.push(connections[roll(connections.length)]);
+  }
   // Connect two districts via a new direct street, or remove a bypass whose
   // two existing legs still lead to its destination. These operations preserve
   // the parent street graph's reachability, but can change delivery order.

@@ -162,6 +162,23 @@ test('generated dailies match the independent full rules search and provide qual
   assert.equal(loadCalendar(season).afterPreparedDates('1900-01-01'),false);
 });
 
+test('a generated fork can link districts beyond the catalog’s existing shortcuts', () => {
+  const {primary}=generateDay(sample,'2037-01-11','03'.repeat(32));
+  const existing=new Set();
+  for(const pair of Object.values(sample.days)) for(const entry of Object.values(pair)) {
+    if(entry?.difficulty!==primary.difficulty) continue;
+    for(const a of entry.board.edges) {
+      existing.add(JSON.stringify([a.src,a.dst]));
+      for(const b of entry.board.edges) {
+        if(a.dst===b.src) existing.add(JSON.stringify([a.src,b.dst]));
+      }
+    }
+  }
+  assert.ok(primary.board.edges.some(e=>!existing.has(JSON.stringify([e.src,e.dst]))));
+  const certificate=analyzeBoard(primary.board,primary.difficulty);
+  assert.equal(score(primary.board,replayTurns(primary.board,certificate.route)),certificate.optimum);
+});
+
 test('the daily reserve stays playable and fresh when the entire candidate budget is exhausted', () => {
   const testedTiers=new Set();
   const seed='ac'.repeat(32), history=[];
