@@ -58,6 +58,67 @@ const pieces = {
     <path fill="#788e70" d="M9 22V11h2v11zm21-7V6h2v9z"/>
     <path fill="#9caf81" d="M3 14 8 5l6 1 3 7-4 5-7-1zm22-5 4-8 6 2 3 6-4 5-6-1z"/>
     <path fill="#b7c899" d="m5 12 3-6 5 1 1 3-4 3zm22-4 3-6 4 2-1 3z"/>`,
+  // Larger address buildings use permanent silhouettes, so a market or a
+  // station is recognizable even when tomorrow's street layout changes.
+  depot: `
+    <path fill="#bcaa8c" d="m1 26 18-11 28 10-16 12z"/>
+    <path fill="#ce8653" d="m3 15 25 6v15L3 26z"/><path fill="#9a6046" d="m28 21 15-8v14l-15 9z"/>
+    <path fill="#435f61" d="m1 14 15-9 29 7-17 11z"/><path fill="#739190" d="m5 13 12-6 21 5-12 7z"/>
+    <path fill="#354f50" d="m6 18 6 2v8l-6-2zm9 3 7 2v9l-7-3z"/>
+    <path fill="#ffc27c" d="m5 18 8 2v2l-8-2zm9 3 9 2v2l-9-2z"/><path fill="#f5dbae" d="m31 22 8-4v3l-8 5z"/>
+    <path fill="#eaa94d" d="m1 28 5-2 6 2-6 3z"/><path fill="#b7783c" d="m1 28 5 3v4l-5-3zm5 3 6-3v4l-6 3z"/>`,
+  bazaar: `
+    <path fill="#c8af84" d="m1 23 18-10 28 10-16 13z"/>
+    <path d="M5 17v10m22-4v10m14-18v10" fill="none" stroke="#835e42" stroke-width="2"/>
+    <path fill="#bc493b" d="m2 17 7-11 16 4 16-3 5 9-17 10z"/>
+    <path fill="#ffdc95" d="m9 6 4 1-6 12-4-2zm8 2 4 1-5 13-5-2zm8 2 4-1 5 13-5 3zm9-2 4-1 6 9-5 3z"/>
+    <path fill="#864b38" d="m3 18 26 9 16-10v3l-16 10-26-9z"/>
+    <path fill="#e6ae66" d="m5 25 19 6-4 4-18-7z"/><path fill="#e67c48" d="m8 23 6 2-3 2-6-2z"/><path fill="#6b8953" d="m16 26 6 2-3 2-6-2z"/>`,
+  readingroom: `
+    <path fill="#bbb292" d="m1 25 18-10 27 10-18 12z"/><path fill="#e4c498" d="m4 16 23 7v11L4 26z"/>
+    <path fill="#b09277" d="m27 22 15-8v12l-15 9z"/><path fill="#396966" d="m1 16 11-11 14 6 17 2-17 12z"/>
+    <path fill="#77a397" d="m12 5 13-4 18 12-17 9z"/><path fill="#f8ddb0" d="m2 17 9-8 14 14z"/>
+    <path fill="#455d5b" d="m6 19 16 5v7l-16-5zm24 4 4-3v6l-4 2zm6-4 4-2v6l-4 2z"/>
+    <path fill="#f9ddb2" d="m6 18 2 .7v9l-2-.7zm6 2 2 .7v10l-2-.7zm7 2 2 .7v10l-2-.7z"/>
+    <path fill="#d2ac80" d="m2 27 24 8-3 2-23-8z"/>`,
+  platform: `
+    <path fill="#b7ae97" d="m1 27 18-10 28 7-18 12z"/><path fill="#806549" d="m3 28 25 7 17-10v2L29 37 3 30z"/>
+    <path fill="#d9b478" d="m7 14 24 7v11L7 25z"/><path fill="#ab8767" d="m31 21 10-6v12l-10 5z"/>
+    <path fill="#487a71" d="m3 15 5-7 21 6 11-5 6 6-15 10z"/><path fill="#8fb2a0" d="m8 8 12-6 20 7-11 5z"/>
+    <path d="M5 18v10m25-5v11m13-17v8" stroke="#50645a" stroke-width="1.6"/>
+    <path fill="#89604c" d="m16 10 5 1v14l-5-2z"/><circle cx="18.5" cy="11" r="4.2" fill="#fff0c6" stroke="#754e3a" stroke-width="1.5"/>
+    <path d="M18.5 8.5V11l2 1" stroke="#344a44" fill="none"/>`,
+  chimney: `
+    <path fill="#bcaf95" d="m1 25 16-10 27 9-16 13z"/><path fill="#a25a45" d="m3 17 23 7v11L3 27z"/>
+    <path fill="#864e40" d="m26 24 17-9v12l-17 8z"/><path fill="#526a69" d="m2 17 7-7 6 5 7-6 7 7 12-6 4 6-19 10z"/>
+    <path fill="#bf694c" d="m30 2 5-1 2 19-8 4z"/><path fill="#efbb8a" d="m30 5 5-1 .4 3-5.6 1zm0 6 6-1 .2 2.5-6.5 1.6z"/>
+    <path fill="#475c5a" d="m6 20 5 2v5l-5-1zm8 3 5 2v6l-5-2zm7 3 3 1v5l-3-1z"/>`,
+  lighthouse: `
+    <path fill="#88aba4" d="m1 26 16-9 28 6-14 12-20 1z"/><path fill="#d5c09a" d="m5 25 14-7 23 7-13 8z"/>
+    <path fill="#f6deae" d="m20 9 6-2 5 22-8 3-7-2z"/><path fill="#b44f3f" d="m18 17 10-2 1 5-12 3zm2-8 6-2 1 4-8 2z"/>
+    <path fill="#425d60" d="m17 8 1-5 5-3 6 4v3l-6 3z"/><path fill="#ffe39c" d="m20 4 3-1 3 1v3l-3 1-3-1z"/>
+    <path fill="#839f96" d="m6 28 6 1 3 1-6 .5zm25 1 7-3-2 3z"/>`,
+  shelter: `
+    <path fill="#b5b495" d="m1 25 18-9 27 8-18 12z"/><path fill="#e9c88c" d="m4 16 24 7v11L4 26z"/>
+    <path fill="#b69d72" d="m28 23 13-9v13l-13 7z"/><path fill="#476f5c" d="m1 17 10-13 14 5 17 5-15 11z"/>
+    <path fill="#82a57b" d="m11 4 13-4 20 14-17 8z"/><path fill="#f7dda0" d="m3 17 8-9 13 15z"/>
+    <path fill="#7f563d" d="m10 20 6 2v8l-6-2z"/><path fill="#5c816f" d="m20 24 5 1v5l-5-1zm10 0 6-3v5l-6 4z"/>
+    <path fill="#e9ab59" d="m5 27 18 6-3 2-17-6z"/>`,
+  arcade: `
+    <path fill="#c6af8c" d="m1 25 18-10 27 9-17 13z"/><path fill="#d69c77" d="m3 15 26 8v12L3 26z"/>
+    <path fill="#af765a" d="m29 23 14-8v12l-14 8z"/><path fill="#628d83" d="m2 15 2-5 11-7 28 8 3 5-17 10z"/>
+    <path d="m5 11 24 8 12-7m-25-8 25 8" fill="none" stroke="#b4c8aa" stroke-width="1.8"/>
+    <path fill="#785b4c" d="M6 26v-5q1-5 4 0v7zm7 3v-6q1-4 4 1v6zm7 2v-6q2-4 4 1v6zm12-6q1-4 3-4v7l-3 2zm5-3q1-4 3-4v7l-3 2z"/>`,
+  fountain: `
+    <path fill="#bbaf93" d="m1 25 18-11 27 9-18 14z"/><path fill="#e3cfa6" d="m2 23 19-10 24 9-17 12z"/>
+    <ellipse cx="24" cy="24" rx="14" ry="6" fill="#918e77"/><ellipse cx="24" cy="22.5" rx="14" ry="6" fill="#90b8ac"/>
+    <path fill="#c3c7a3" d="m21 8 5-1 1 16-6 2z"/><ellipse cx="24" cy="12" rx="7" ry="3" fill="#c4bca0"/>
+    <path d="M23 12Q19 3 16 17m8-6q4-11 8 5" fill="none" stroke="#9ac6be" stroke-width="1.8"/>
+    <circle cx="24" cy="6" r="2.7" fill="#739c91"/>`,
+  glasshouse: `
+    <path fill="#a6b38e" d="m1 23 17-9 27 8-16 13z"/><path fill="#96bba4" d="m4 16 13-10 22 7 4 13-14 8-25-8z"/>
+    <path fill="#bad5b6" d="m4 16 7-9 11-6 17 12-12 9z"/><path d="m4 16 23 6 12-9m-12 9 2 10m-19-14 1-10 18 6 6-4m-17 10 1-9 9-6" fill="none" stroke="#618879" stroke-width="1.5"/>
+    <path fill="#708e63" d="m5 26 22 6 1 2-23-6zm25 5 12-7v3l-12 7z"/>`,
   tree: `
     <ellipse cx="25" cy="31" rx="12" ry="4" fill="#bdbe94"/>
     <path fill="#8f8669" d="m20 17 3-1 1 16-3 1z"/>
@@ -75,9 +136,30 @@ const palettes = [
 ]
 
 const landmarks = {
-  Depot:'shed', Market:'shop', Library:'tower', Exchange:'hall', Station:'shed',
-  Foundry:'shed', Harbor:'wharf', Park:'garden', Shelter:'cottage', Square:'hall'
+  Depot:'depot', Market:'bazaar', Library:'readingroom', Exchange:'tower', Station:'platform',
+  Foundry:'chimney', Harbor:'wharf', Park:'garden', Shelter:'shelter', Square:'fountain',
+  Gardens:'glasshouse', Arcade:'arcade', Bridge:'hall', Quay:'lighthouse'
 }
+
+// The skyline, planting, roof materials and shoreline come from one local
+// building tradition. Both screen layouts draw the same town character.
+const quarters = [
+  {
+    name:'brick-port', feature:'freightYard', anchors:['Harbor','Quay','Foundry'], ground:['#c0c6b7','#ced0bc','#c6c9b8','#bdc4b6','#cfd0bb','#c5caaa'], water:'#76aeb2',
+    districts:['works','quay','courtyard','works','close','market'], homes:['shed','terrace','shed','shop','terrace'],
+    tones:[0,0,3,4], treePitch:29, grain:'m3 6h4m9 6h3m5 5h2'
+  },
+  {
+    name:'garden-town', feature:'parkBasin', anchors:['Gardens','Park','Library'], ground:['#b9cda4','#d0d9b4','#c7d5ac','#c0cfa0','#d7ddbb','#b4c791'], water:'#9bc4b0',
+    districts:['common','gardenCourt','courtyard','common','close','square'], homes:['cottage','garden','terrace','cottage','garden'],
+    tones:[1,2,1,4], treePitch:18, grain:'m5 5 1 2 1-2m10 8 .8 1.5 1-2'
+  },
+  {
+    name:'market-town', feature:'merchantCourt', anchors:['Market','Arcade','Exchange'], ground:['#efdbb4','#e4cfac','#e9d3b5','#dfcdb0','#ead8b8','#d3ccab'], water:'#97c2bc',
+    districts:['market','courtyard','arcadeCourt','market','close','square'], homes:['shop','terrace','shop','cottage','terrace'],
+    tones:[4,2,0,2], treePitch:26, grain:'m3 5 2-.5m12 8 2-.5m-8 6 1 .2'
+  }
+]
 
 function randomStream(seed) {
   let value=seed>>>0
@@ -139,25 +221,27 @@ function shore(plan,samples,random) {
 function freeLand({width,height,points,roads,labels},samples,coast) {
   const step=4, cols=Math.ceil(width/step), rows=Math.ceil(height/step)
   const occupied=new Uint8Array(cols*rows)
-  function cells(x,y,w,h,check) {
+  const built=1, water=2
+  function cells(x,y,w,h,mark,avoid=0) {
     const left=Math.max(0,Math.floor(x/step)), right=Math.min(cols,Math.ceil((x+w)/step))
     const top=Math.max(0,Math.floor(y/step)), bottom=Math.min(rows,Math.ceil((y+h)/step))
     for(let j=top;j<bottom;j++)for(let i=left;i<right;i++) {
-      if(check && occupied[j*cols+i])return false
-      if(!check)occupied[j*cols+i]=1
+      const index=j*cols+i
+      if(occupied[index]&avoid)return false
+      if(mark)occupied[index]|=mark
     }
     return true
   }
-  function mark(x,y,w,h){cells(x,y,w,h,false)}
+  function mark(x,y,w,h){cells(x,y,w,h,built)}
   for(const [x,y] of Object.values(points))mark(x-14,y-15,28,25)
   for(const {rect} of Object.values(labels))mark(rect.x,rect.y,rect.w,rect.h)
   for(const [x,y] of samples)mark(x-7,y-7,14,14)
   for(const {tag} of roads)if(tag)mark(tag.x-tag.w/2,tag.y-8,tag.w,16)
-  for(const rect of coast?.rects??[])mark(...rect)
+  for(const rect of coast?.rects??[])cells(...rect,water)
   return {
-    fit(x,y,w,h){
+    fit(x,y,w,h,tidal){
       const left=x-w/2, top=y-h/2
-      if(left<0 || top<0 || left+w>width || top+h>height || !cells(left,top,w,h,true))return false
+      if(left<0 || top<0 || left+w>width || top+h>height || !cells(left,top,w,h,0,tidal?built:built|water))return false
       mark(left,top,w,h)
       return true
     }
@@ -171,33 +255,73 @@ const blocks={
   works:[['shed',32,3,44],['shed',48,16,39],['shed',7,16,38]],
   close:[['tower',32,0,44],['cottage',55,16,31],['terrace',7,18,39],['tree',39,31,18]],
   common:[['garden',12,8,60],['tree',61,10,22],['tree',48,26,23],['tree',30,29,21]],
-  quay:[['shed',30,0,41],['wharf',44,15,46],['shop',7,17,36]]
+  quay:[['shed',30,0,41],['shed',44,15,43],['shop',7,17,36]],
+  gardenCourt:[['tree',31,2,24],['garden',49,8,38],['garden',8,18,40],['cottage',34,20,34]],
+  arcadeCourt:[['terrace',30,0,43],['shop',6,16,38],['terrace',49,12,40],['shop',33,24,30]],
+  freightYard:[['shed',38,1,42]],
+  parkBasin:[['tree',9,5,20],['tree',22,0,24],['tree',65,9,24],['tree',62,27,17]],
+  merchantCourt:[['terrace',28,0,40],['shop',50,9,38]]
 }
-const specialBlock={Depot:'works',Market:'market',Library:'close',Exchange:'square',Station:'works',Foundry:'works',Harbor:'quay',Park:'common',Square:'square'}
 
-function cityLots(plan,samples,coast,random) {
+function cityLots(plan,samples,coast,random,quarter) {
   const {board,points,roads,width,height}=plan
   const land=freeLand(plan,samples,coast)
   const lots=[]
-  function place(piece,x,y,w) {
+  function place(piece,x,y,w,address) {
     const h=blocks[piece]?w*.62:w*38/48
-    if(!land.fit(x,y,w,h))return false
-    lots.push({piece,x:number(x-w/2),y:number(y-h/2),w:number(w),h:number(h),tone:Math.floor(random()*palettes.length)})
+    if(!land.fit(x,y,w,h,piece==='wharf'||piece==='lighthouse'))return false
+    lots.push({piece,x:number(x-w/2),y:number(y-h/2),w:number(w),h:number(h),
+      tone:quarter.tones[Math.floor(random()*quarter.tones.length)],address})
     return true
   }
 
-  // Try a shared city block with its main building near each named stop.
-  // Dense junctions can still fit a single landmark on a smaller lot.
+  // A landmark belongs to the nearest named junction. Never attach one to a
+  // neighbouring address just because its city block has a larger empty lot.
   for(const node of [...board.nodes].sort()) {
     if(!Object.hasOwn(landmarks,node))continue
     const piece=landmarks[node]
     const [x,y]=points[node], angle=random()*Math.PI*2
     let placed=false
-    for(const [kind,w] of [[specialBlock[node]||'courtyard',80],[piece,46],[piece,33]]){
-      for(const radius of [32,46,62,75]){
-        for(let i=0;i<12;i++){
-          const theta=angle+i*Math.PI/6
-          placed=place(kind,x+Math.cos(theta)*radius,y+Math.sin(theta)*radius,w)
+    const nearThisStop=(px,py,dist)=>board.nodes.every(other=>other===node || Math.hypot(points[other][0]-px,points[other][1]-py)>=dist)
+    for(const w of [58,47,37,28]){
+      for(const radius of [25,32,40,48,56,64,73]){
+        for(let i=0;i<16;i++){
+          const theta=angle+i*Math.PI/8
+          const px=x+Math.cos(theta)*radius, py=y+Math.sin(theta)*radius
+          if(!nearThisStop(px,py,radius))continue
+          placed=place(piece,px,py,w,node)
+          if(placed)break
+        }
+        if(placed)break
+      }
+      if(placed)break
+    }
+    if(!placed) {
+      const pockets=[]
+      for(let py=Math.max(10,y-85);py<=Math.min(height-10,y+85);py+=4){
+        for(let px=Math.max(11,x-85);px<=Math.min(width-11,x+85);px+=4){
+          const d=Math.hypot(px-x,py-y)
+          if(d<=85 && nearThisStop(px,py,d))pockets.push({px,py,d})
+        }
+      }
+      pockets.sort((a,b)=>a.d-b.d)
+      for(const w of [27,22,17]){
+        if(pockets.some(({px,py})=>place(piece,px,py,w,node)))break
+      }
+    }
+  }
+
+  // Give the biggest open block near the relevant stop to a freight yard,
+  // public garden or merchants' court. It must meet the same clearances.
+  const anchor=quarter.anchors.find(node=>Object.hasOwn(points,node))
+  if(anchor) {
+    const [x,y]=points[anchor], phase=random()*2*Math.PI
+    let placed=false
+    for(const w of [118,96,76,61]){
+      for(const radius of [55,74,93,112]){
+        for(let i=0;i<16;i++){
+          const a=phase+i*Math.PI/8
+          placed=place(quarter.feature,x+Math.cos(a)*radius,y+Math.sin(a)*radius,w)
           if(placed)break
         }
         if(placed)break
@@ -208,15 +332,15 @@ function cityLots(plan,samples,coast,random) {
 
   // Lay down connected terraces with a common paving slab and courtyard.
   // Adjacent districts keep a deliberately quiet grass or stone ground.
-  const neighbourhoods=['courtyard','market','courtyard','works','close','common','square']
-  const blockAttempts=Math.ceil(width*height/270)
+  const neighbourhoods=quarter.districts
+  const blockAttempts=Math.ceil(width*height/420)
   for(let i=0;i<blockAttempts;i++){
     const w=58+random()*35
     const kind=neighbourhoods[Math.floor(random()*neighbourhoods.length)]
     place(kind,random()*width,random()*height,w)
   }
 
-  const housing=['cottage','terrace','terrace','shop','shed','garden']
+  const housing=quarter.homes
   // Alternating frontages follow the actual tangent of a street. A missing
   // lot is simply left as open ground at a junction or tightly packed sign.
   for(const road of roads){
@@ -236,7 +360,7 @@ function cityLots(plan,samples,coast,random) {
   // Infill closes the blocks behind the frontages. Trees occupy the smaller
   // pockets left between lots, junctions and the map's edge.
   for(const isTree of [false,true]){
-    const pitch=isTree?22:33
+    const pitch=isTree?quarter.treePitch:42
     const phase=random()*pitch
     for(let row=0;row*pitch<height+pitch/2;row++){
       const y=(row+.5)*pitch
@@ -253,8 +377,7 @@ function cityLots(plan,samples,coast,random) {
 
 // Broad fields of paving and grass beneath the lots. These polygons have no
 // outlines: only the graph's streets receive curbs and lane markings.
-function districtGround(width,height,random) {
-  const colors=['#dbd6b4','#e5d9b9','#e8dabc','#d5d4b0','#e2d8b7','#ced3ac']
+function districtGround(width,height,random,colors) {
   const sites=[]
   const cols=Math.ceil(width/105), rows=Math.ceil(height/100)
   for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){
@@ -282,8 +405,28 @@ function districtGround(width,height,random) {
   }).join('')
 }
 
+const districtScenes={
+  freightYard:`
+    <path fill="#687b76" d="m4 27 33-14 41 15-29 17z"/>
+    <path fill="#df9b57" d="m9 26 13-6 10 3-13 7z"/><path fill="#a96946" d="m9 26 10 4v6L9 32zm10 4 13-7v6l-13 7z"/>
+    <path fill="#5b9790" d="m25 32 15-8 12 4-16 9z"/><path fill="#3f716b" d="m25 32 11 5v6l-11-5zm11 5 16-9v6l-16 9z"/>
+    <path fill="#b45e41" d="m43 37 13-7 10 4-13 7z"/><path fill="#884b3c" d="m43 37 10 4v6l-10-4zm10 4 13-7v6l-13 7z"/>
+    <path d="M16 31V14l2-1v16m0-15 22-9 6 3-25 12zM40 6v9" fill="none" stroke="#c28e48" stroke-width="2.3"/>`,
+  parkBasin:`
+    <path d="M8 26 39 10l43 14-32 22z" fill="#adbd8c" stroke="#dde0b3"/>
+    <path fill="#dcd5a3" d="M16 29q7-5 16-8t24-3q11 1 15 7t-8 11q-19 10-38 2-12-5-9-9z"/>
+    <path fill="#7caeab" d="M20 29q7-4 14-7 14-5 25-1t3 11q-12 11-31 5-13-3-11-8z"/>
+    <path fill="none" stroke="#bad5b8" stroke-width="1.6" d="m27 29 12-4m10 7 9-3m-22 4 4 1"/>`,
+  merchantCourt:`
+    <path fill="#d0aa78" d="m4 27 30-14 45 14-30 19z"/>
+    <path fill="#c66544" d="m9 20 9-6 15 4 3 6-10 6-17-5z"/><path fill="#ffe2a2" d="m13 18 4-2 3 10-4-1zm11-3 4 1 3 11-4 2z"/>
+    <path fill="#946543" d="m10 24 16 5v5l-16-5zm16 5 9-5v5l-9 5z"/>
+    <path fill="#638e7d" d="m34 32 9-6 14 4 3 6-10 6-16-5z"/><path fill="#f6d591" d="m39 29 4-2 2 12-4-2zm10-1 4 1 3 9-4 3z"/>
+    <path fill="#896341" d="m35 37 15 4v4l-15-4zm15 4 10-6v5l-10 5z"/>`
+}
+
 function blockSymbol(kind,id) {
-  const park=kind==='common', stone=kind==='works'||kind==='quay'
+  const park=kind==='common'||kind==='parkBasin', stone=['works','quay','freightYard'].includes(kind)
   const surface=park?'#bfca9f':stone?'#d1c4a3':'#e5d1aa'
   const curb=park?'#a9b68e':stone?'#baae91':'#c2ae8b'
   const buildings=blocks[kind].map(([piece,x,y,w],index)=>
@@ -292,7 +435,7 @@ function blockSymbol(kind,id) {
     <path fill="${curb}" d="M1 26 40 7 89 25v5L49 55 1 33z"/>
     <path fill="${surface}" d="M1 26 41 6 90 25 49 52z"/>
     <path d="m5 26 36-17 44 16-37 23z" fill="none" stroke="${park?'#dce0b7':'#f3e0b9'}" stroke-width="1.2"/>
-    ${buildings}</symbol>`
+    ${districtScenes[kind]||''}${buildings}</symbol>`
 }
 
 export function cityScenery(plan) {
@@ -300,7 +443,8 @@ export function cityScenery(plan) {
   const id='city-'+(seed>>>0).toString(36)+(narrow?'-n':'-w')
   const random=randomStream((seed>>>0)^0x62bead07)
   const samples=streetSamples(roads), coast=shore(plan,samples,random)
-  const lots=cityLots(plan,samples,coast,random)
+  const quarter=quarters[(seed>>>0)%quarters.length]
+  const lots=cityLots(plan,samples,coast,random,quarter)
   const kinds=[...new Set(lots.map(lot=>lot.piece))]
   const primitives=new Set(kinds.flatMap(kind=>blocks[kind]?blocks[kind].map(([piece])=>piece):[kind]))
   const symbols=[...primitives].map(kind=>`<symbol id="${id}-${kind}" viewBox="0 0 48 38">${pieces[kind]}</symbol>`).join('')+
@@ -310,11 +454,13 @@ export function cityScenery(plan) {
   const streets=roads.map(road=>road.path).join(' ')
   // The same street paths carve the paving and carry the playable lanes.
   const paving=`<path d="${streets}" fill="none" stroke="#c9b998" stroke-width="19"/><path d="${streets}" fill="none" stroke="#f2e4bd" stroke-width="17"/>`
-  const waterfront=coast?`<g class="city-waterfront"><polygon points="${coast.water}" fill="#a5cbbf"/><polyline points="${coast.bank}" fill="none" stroke="#afac86" stroke-width="2.1"/><polygon points="${coast.water}" fill="url(#${id}-waves)"/></g>`:''
-  const frontage=tones.map((style,tone)=>`<g style="${style}">${lots.filter(lot=>lot.tone===tone).map(({piece,x,y,w,h})=>
-    `<use class="city-lot city-${piece}" href="#${id}-${piece}" x="${x}" y="${y}" width="${w}" height="${h}"/>`).join('')}</g>`).join('')
-  return `<g class="world-scenery" aria-hidden="true" pointer-events="none"><defs>${symbols}<pattern id="${ink}" patternUnits="userSpaceOnUse" width="27" height="23"><path d="m4 3 2-.5m12 9 2-.5m-9 7 1 .2" stroke="#ab9d79" stroke-width=".8" opacity=".45"/></pattern>
+  const waterfront=coast?`<g class="city-waterfront"><polygon points="${coast.water}" fill="${quarter.water}"/><polyline points="${coast.bank}" fill="none" stroke="#9fa994" stroke-width="2.1"/><polygon points="${coast.water}" fill="url(#${id}-waves)"/></g>`:''
+  const frontage=tones.map((style,tone)=>`<g style="${style}">${lots.filter(lot=>lot.tone===tone).map(({piece,x,y,w,h,address})=>
+    `<use class="city-lot city-${piece}${address?' city-landmark':''}" href="#${id}-${piece}" x="${x}" y="${y}" width="${w}" height="${h}"${address?' data-landmark="'+address+'"':''}/>`).join('')}</g>`).join('')
+  const background=`<g class="world-scenery" data-quarter="${quarter.name}" aria-hidden="true" pointer-events="none"><defs>${symbols}<pattern id="${ink}" patternUnits="userSpaceOnUse" width="27" height="23"><path d="${quarter.grain}" stroke="#918d76" fill="none" stroke-width=".8" opacity=".45"/></pattern>
     <pattern id="${id}-waves" patternUnits="userSpaceOnUse" width="27" height="21"><path d="m3 6 7-1m5 10 5-1" fill="none" stroke="#d1e2cd" stroke-width="1.2"/></pattern></defs>
-    <rect width="${width}" height="${height}" fill="#e6dabb"/>${districtGround(width,height,random)}<rect width="${width}" height="${height}" fill="url(#${ink})"/>
+    <rect width="${width}" height="${height}" fill="${quarter.ground[0]}"/>${districtGround(width,height,random,quarter.ground)}<rect width="${width}" height="${height}" fill="url(#${ink})"/>
     ${waterfront}${paving}${frontage}</g>`
+  const addresses=new Map(lots.filter(lot=>lot.address).map(lot=>[lot.address,lot]))
+  return {background,addresses}
 }

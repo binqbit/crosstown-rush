@@ -243,7 +243,10 @@ function drawCity(board,state,actions,busy,feedback,narrow,names,history,day,gui
   const signHits=busy?'':names.filter(name=>choices.has(name.node)).map(({node,w})=>{
     const [x,y]=points[node], {dx,dy}=labels[node]
     const width=node===state.node?Math.max(w,staySignWidth):w
-    return `<g class="world-touch-stop" data-map-action="${choices.get(node).index}" aria-hidden="true"><circle cx="${x}" cy="${y}" r="18"/>
+    const lot=node!==state.node && scenery.addresses.get(node)
+    const building=lot?`<rect class="world-building-hit" x="${lot.x}" y="${lot.y}" width="${lot.w}" height="${lot.h}" rx="5"/>
+      <g class="world-building-marker" transform="translate(${lot.x+6} ${lot.y+lot.h-6})"><circle r="6"/><path d="M-3 0h6m-2.5-2.5L3 0 .5 2.5"/></g>`:''
+    return `<g class="world-touch-stop" data-map-action="${choices.get(node).index}" aria-hidden="true">${building}<circle cx="${x}" cy="${y}" r="18"/>
       <rect x="${x+dx-width/2-3}" y="${y+dy-24}" width="${width+6}" height="48" rx="8"/></g>`
   }).join('')
   // Put the current stop after the destinations in keyboard order.
@@ -251,7 +254,7 @@ function drawCity(board,state,actions,busy,feedback,narrow,names,history,day,gui
   const stops=ordered.map(name=>stopMark(name,labels[name.node],points[name.node],name.node===state.node,choices.get(name.node),busy,guideTarget))
   const help=state.terminal?'Shift complete.':'Choose a highlighted stop to travel, or your van to stay for one tick.'
   return `<svg class="world-board world-${narrow?'compact':'wide'}" viewBox="0 0 ${width} ${height}" role="group" aria-label="City map. You are at ${esc(state.node)}. ${help}">
-    ${scenery}${signHits}${streets.map(s=>s.bed).join('')}${streets.map(s=>s.tag).join('')}${stops.join('')}${courier(state,points[state.node],roads,feedback,waitIndex>=0&&!busy?waitIndex:undefined)}</svg>`
+    ${scenery.background}${signHits}${streets.map(s=>s.bed).join('')}${streets.map(s=>s.tag).join('')}${stops.join('')}${courier(state,points[state.node],roads,feedback,waitIndex>=0&&!busy?waitIndex:undefined)}</svg>`
 }
 
 export function streetMap(board,state,actions,busy=false,feedback=null,traveled=[],day='',guide=null) {

@@ -156,9 +156,16 @@ export function cityStreets(board,narrow,day='') {
   const columns=Math.min(count,narrow?3:count>10?5:4), rows=Math.ceil(count/columns)
   const height=narrow ? Math.max(240,rows*99+24) : Math.max(300,rows*110+38)
   const slots=[]
+  // Offset the inner junctions along avenues or across alternating blocks.
+  // Keep the perimeter inset so every endpoint still has room for its sign.
+  const avenues=seed%3
+  const bend=(random()>.5?1:-1)*(narrow?20:45)
   for(let row=0;row<rows;row++)for(let column=0;column<columns;column++){
-    const x=columns===1?width/2:47+column*(width-94)/(columns-1)
-    const y=rows===1?height/2:49+row*(height-98)/(rows-1)
+    const u=columns>1?column/(columns-1):.5, v=rows>1?row/(rows-1):.5
+    const offsetX=avenues===0 ? 2*v-1 : avenues===1 ? (row%2?1:-1) : Math.sin(v*Math.PI)
+    const offsetY=avenues===0 ? 1-2*u : avenues===1 ? Math.sin(u*Math.PI) : (column%2?1:-1)
+    const x=47+u*(width-94)+Math.sin(u*Math.PI)*offsetX*bend
+    const y=49+v*(height-98)+Math.sin(v*Math.PI)*offsetY*bend*.55
     slots.push([Math.round(x+(random()-.5)*22),Math.round(y+(random()-.5)*22)])
   }
   // A curved bypass can introduce extra crossings even when its straight line

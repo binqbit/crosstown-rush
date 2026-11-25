@@ -22,6 +22,9 @@
 }
 .enlarged .world-board { width: 145%; max-width: none; }
 .world-board path, .world-board circle, .world-board rect { stroke-linejoin: round; stroke-linecap: round; }
+/* Quiet everyday frontages leave the named buildings and route signs in focus. */
+.city-lot { opacity: .77; }
+.city-landmark, .city-freightYard, .city-parkBasin, .city-merchantCourt { opacity: 1; }
 .world-curb, .world-asphalt, .world-dashes { fill: none; }
 .world-curb { stroke: #596257; stroke-width: 11; }
 .world-asphalt { stroke: #eee8cf; stroke-width: 8.6; }
@@ -104,6 +107,10 @@
 .world-stop.is-preview .world-sign-back { fill: #073e36; stroke: #fff8d3; stroke-width: 2.5; }
 .world-stop.is-preview .world-junction { stroke-width: 3; stroke: #fffce3; }
 .world-touch-stop, .world-van-hit { fill: transparent; pointer-events: visibleFill; }
+.world-building-hit { fill: transparent; }
+.world-building-marker circle { fill: #145d4f; stroke: #fff8da; stroke-width: 1.3; }
+.world-building-marker path { fill: none; stroke: #fff8da; stroke-width: 1.4; }
+.world-touch-stop.is-preview .world-building-hit { stroke: #195a4b; stroke-width: 1.1; stroke-dasharray: 3 3; }
 .enlarged .city-map { max-height: min(68svh, 640px); }
 
 /* Delivery addresses carry the same flag as the parcel ticket in the van. */

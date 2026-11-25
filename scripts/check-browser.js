@@ -211,8 +211,14 @@ try {
   await page.locator('.dispatch-job [data-do="start"]').waitFor();
   await page.getByRole('link',{name:'Play tutorial'}).click();
   assert.equal(await page.locator('.trip-stop h2').innerText(),tutorial.start,'Starting a completed tutorial from dispatch opens a fresh lesson');
-  const detour=[['move','Market'],['pick','B'],['move','Exchange'],['drop','A'],['pick','C'],['move','Bridge']];
-  const atBridge=await drive(tutorial,initialState(tutorial),detour);
+  const building=await center(city.locator('.world-scenery [data-landmark="Market"]'));
+  await page.touchscreen.tap(...building);
+  await page.touchscreen.tap(...building);
+  assert.equal(await page.locator('.trip-stop h2').innerText(),'Market');
+  assert.equal(await ticksLeft.getAttribute('data-ticks-left'),String(tutorial.H-5));
+  const detour=[['pick','B'],['move','Exchange'],['drop','A'],['pick','C'],['move','Bridge']];
+  const fromMarket=applyAction(tutorial,initialState(tutorial),short[0]);
+  const atBridge=await drive(tutorial,fromMarket,detour);
   const bAddress=page.locator('button[data-parcel="B"][data-kind="drop"]');
   await bAddress.click();
   assert.match(await guide.innerText(),/one-way streets from Bridge do not lead to Library/);
