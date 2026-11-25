@@ -1,7 +1,7 @@
 // Server-only: this catalog includes unreleased routes and remix certificates.
 import {RULES_VERSION, replay, score, validateBoard} from '../game/rules.js';
 import {generateDay} from './daily-generator.js';
-import {boardId, editedBoard} from './board-certificate.js';
+import {boardId, editedBoard, followsPlayerTurns} from './board-certificate.js';
 import season from './season.json' with {type: 'json'};
 
 export {RULES_VERSION};
@@ -26,9 +26,11 @@ function unpack(entry, day, role) {
   if (!entry) return null;
   try {
     const board = checkedBoard(entry.board, entry);
-    const edits = entry.edits.map(choice => ({
-      id: choice.id, label: choice.label, board: checkedBoard(editedBoard(board, choice.edit), choice),
-    }));
+    if (!followsPlayerTurns(board,entry.route)) throw new Error('Scoring route requires a skipped handover');
+    const edits = entry.edits.flatMap(choice => {
+      const child = checkedBoard(editedBoard(board, choice.edit), choice);
+      return followsPlayerTurns(child,choice.route) ? [{id:choice.id,label:choice.label,board:child}] : [];
+    });
     if (!edits.length) throw new Error('Missing certified remix');
     return freeze({id: entry.id, board, difficulty: entry.difficulty, edits, history:{key:entry.key,profile:entry.profile}});
   } catch (error) {

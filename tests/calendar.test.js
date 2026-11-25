@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {editedBoard} from '../src/content/board-certificate.js';
+import {editedBoard, followsPlayerTurns} from '../src/content/board-certificate.js';
+import {replayTurns} from '../src/game/player-turn.js';
 import {loadCalendar} from '../src/content/calendar.js';
 import {mechanicalKey} from '../src/content/mechanical-key.js';
 import {generateDay} from '../src/content/daily-generator.js';
@@ -54,14 +55,15 @@ test('dated slots are consecutive and every supplied map qualifies', () => {
       assert.ok(map.edits.length > 0);
       assert.equal(new Set(map.edits.map(edit=>edit.id)).size,map.edits.length);
       const source = season.days[day][role];
-      const parent = replay(map.board, source.route);
+      const parent = replayTurns(map.board, source.route);
       assert.equal(mechanicalKey(map.board),source.key);
       assert.equal(parent.terminal,true);
       assert.equal(score(map.board, parent),source.optimum);
-      for (const [index,edit] of map.edits.entries()) {
+      assert.deepEqual(map.edits.map(e=>e.id),source.edits.filter(e=>followsPlayerTurns(editedBoard(map.board,e.edit),e.route)).map(e=>e.id));
+      for (const edit of map.edits) {
         assert.notEqual(edit.id,map.id);
-        const witness = source.edits[index];
-        const state = replay(edit.board,witness.route);
+        const witness = source.edits.find(e=>e.id===edit.id);
+        const state = replayTurns(edit.board,witness.route);
         assert.ok(state.terminal);
         assert.equal(score(edit.board,state),witness.optimum);
         assert.equal(edit.board.H,map.board.H);
@@ -83,8 +85,8 @@ test('the independent JS rules attain the certified maximum on every prepared ci
       if (!map) continue;
       const source = season.days[day][role];
       assert.equal(maximum(map.board),source.optimum,day+' '+role);
-      for (const [i,edit] of map.edits.entries()) {
-        assert.equal(maximum(edit.board),source.edits[i].optimum,day+' '+edit.label);
+      for (const edit of map.edits) {
+        assert.equal(maximum(edit.board),source.edits.find(e=>e.id===edit.id).optimum,day+' '+edit.label);
       }
     }
   }
@@ -133,7 +135,7 @@ test('generated dailies match the independent full rules search and provide qual
       const main=analyzeBoard(pack.board,pack.difficulty);
       assert.ok(main);
       assert.equal(main.optimum,maximum(pack.board));
-      assert.equal(main.optimum,score(pack.board,replay(pack.board,main.route)));
+      assert.equal(main.optimum,score(pack.board,replayTurns(pack.board,main.route)));
       assert.equal(fingerprints.has(pack.history.key),false);
       assert.ok(pack.edits.length);
       assert.equal(new Set(pack.edits.map(edit=>mechanicalKey(edit.board))).size,pack.edits.length);
@@ -141,7 +143,7 @@ test('generated dailies match the independent full rules search and provide qual
         const child=analyzeBoard(edit.board);
         assert.ok(child);
         assert.equal(child.optimum,maximum(edit.board));
-        assert.equal(child.optimum,score(edit.board,replay(edit.board,child.route)));
+        assert.equal(child.optimum,score(edit.board,replayTurns(edit.board,child.route)));
         const retained=editedRouteValue(edit.board,main.route);
         assert.ok(retained===null || retained<child.optimum);
       }

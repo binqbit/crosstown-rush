@@ -1,5 +1,13 @@
 import {createHash} from 'node:crypto';
 import {RULES_VERSION} from '../game/rules.js';
+import {replayTurns} from '../game/player-turn.js';
+
+// Older certificates can legally skip a handover to save a tick. Only offer
+// puzzles whose scoring route can still be driven with automatic deliveries.
+export function followsPlayerTurns(board, route) {
+  try { return replayTurns(board,route).terminal; }
+  catch { return false; }
+}
 
 export function boardId(board) {
   const alphabetical = (_, item) => item && typeof item === 'object' && !Array.isArray(item)

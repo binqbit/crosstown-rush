@@ -2,8 +2,10 @@
 // arrival can always wait for a later departure. It is therefore sufficient to
 // consider the earliest legal journey to each next pickup or delivery. Every
 // service (including either single parcel of a possible grouped drop) is tried.
-import {applyAction, initialState, legalActions, replay, score} from '../game/rules.js';
+import {applyAction, initialState, legalActions, replay, score, CARRIED} from '../game/rules.js';
 import {firstGreen, streetNavigator} from '../game/streets.js';
+import {resolveTurn, nextClosedCrossing} from '../game/player-turn.js';
+import {followsPlayerTurns} from './board-certificate.js';
 
 const compare = (a,b) => a < b ? -1 : a > b ? 1 : 0;
 function planner(board) {
@@ -86,9 +88,12 @@ function planner(board) {
       const priority = l => (l.next.node===state.node?0:2)+(l.gain?0:1);
       legs.sort((a,b) => priority(a)-priority(b) || a.next.t-b.next.t || b.gain-a.gain ||
         compare(JSON.stringify(a.actions),JSON.stringify(b.actions)));
-      const action = legs[0]?.actions[0] ?? ['finish'];
-      actions.push(action);
-      state = applyAction(board,state,action);
+      const canWait = legs.some(leg=>leg.actions[0][0]==='wait') && nextClosedCrossing(board,state);
+      const next = legs.find(leg=>leg.actions[0][0]!=='wait' || canWait)?.actions[0];
+      const action = next?.[0]==='wait' ? ['wait-green'] : next ?? ['finish'];
+      const turn=resolveTurn(board,state,action);
+      actions.push(...turn.actions);
+      state=turn.state;
     }
     return {value:score(board,state),actions};
   }
@@ -97,17 +102,25 @@ function planner(board) {
 
 export function editedRouteValue(board,route) {
   let state = initialState(board);
-  for (const action of route) {
+  for (let action of route) {
+    if (state.terminal) break;
     if (action[0]==='wait' || action[0]==='finish') continue;
     if (action[0]==='move') {
       const edge = board.edges.find(e => e.src===state.node && e.dst===action[1]);
       if (!edge) return null;
-      const t = firstGreen(edge,state.t);
-      if (t+edge.cost>board.H) return null;
-      state = {...state,t};
+      while (firstGreen(edge,state.t)>state.t) {
+        if (!nextClosedCrossing(board,state) || firstGreen(edge,state.t)+edge.cost>board.H) return null;
+        state=resolveTurn(board,state,['wait-green']).state;
+        if (state.terminal) return score(board,state);
+      }
+    } else if (action[0]==='drop') {
+      // New travel times can change which parcels the van already handed over.
+      const remaining=action.slice(1).filter(id=>board.parcels.some((p,i)=>p.id===id && state.status[i]===CARRIED));
+      if (!remaining.length) continue;
+      action=['drop',...remaining];
     }
-    if (state.terminal || !legalActions(board,state).some(a => JSON.stringify(a)===JSON.stringify(action))) return null;
-    state=applyAction(board,state,action);
+    if (!legalActions(board,state).some(a => JSON.stringify(a)===JSON.stringify(action))) return null;
+    state=resolveTurn(board,state,action).state;
   }
   return score(board,state);
 }
@@ -133,6 +146,7 @@ export function analyzeBoard(board,target=null) {
   const route = solver.optimalRoute(initial);
   const terminal = replay(board,route);
   if (!terminal.terminal || score(board,terminal)!==optimum) throw new Error('Daily solution replay failed');
+  if (!followsPlayerTurns(board,route)) return null;
   const prefixes = [];
   const plan = [], roles = ['starter','market','cross','cross','station','district'];
   let state = initial, rescue = false, forks = 0, exits = 0, dead = 0, greens = 0, waits = false;
