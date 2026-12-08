@@ -1,29 +1,34 @@
-# How It Works
+# How to play
 
-## 1. Open the official map
+Open the Crosstown Rush post in the official subreddit and select **Open game**. The dispatch shows the difficulty of today's city. You can play the driving lesson or try **Fuel & deliveries** on a separate training map. When you are ready, sign in to Reddit and select **Start ranked shift**. That button uses your account’s one official attempt for the UTC day. Everyone starts with the same streets, fuel, parcels and lights.
 
-The daily dispatch shows today's difficulty before you start. Everyone in the community gets the same layout, packages and traffic-light schedule. The map shows which roads you can take, what each trip costs, and where regular and partial-value deliveries are accepted. A short practice map introduces pickup, delivery and the game clock without affecting the daily leaderboard.
+## Make your first delivery
 
-The city is built from its streets. Houses and shops line the roads, with trees and small squares between blocks. Arrowheads along each street point toward its destination. Once you drive it, the map marks that direction as **Already driven**. To go back, there must be an open road pointing back to your previous stop.
+1. Open the driving lesson. **In your van** shows two slots. Parcel A is already loaded, and its ticket says Exchange pays $100. **Preview route** shows the streets you would take.
+2. Choose **Drive to Market** under **Where next?**, or tap Market’s highlighted sign on the map. The arrows give the direction of travel. The number on a road is how many gallons it costs to drive.
+3. At Market, the free slot shows **+ Load B for Library**. Press it to spend 1 gal and put B in the van. You can also drive on and keep the slot free for a later job. If several different jobs are waiting, **+** opens a comparison. Identical jobs share one button, and each press loads one box.
+4. Drive to Exchange with A. The van parks, uses 1 gal to unload and credits $100. Its slot is free again. If you brought B, taking the road to Library lets you earn another $100 there. On the lesson map, Exchange also has two boxes for Harbor.
 
-## 2. Load, drive, and deliver
+## Read the map before committing
 
-Start with a package already in the van. Choose a stop under **Where next?** or tap its highlighted map sign. Each choice shows what the trip costs, which deliveries it will make, and whether it ends the shift. At a red crossing, **Wait for green** advances the clock to the next usable opening in one tap.
+A **box** marks waiting pickups. A **solid flag** marks a delivery address for cargo already aboard. A **dashed flag** marks a potential address for a parcel you can load here. A **pump** marks a fuel station. Driven streets keep a trail in the direction you traveled. To return, you need a road pointing back.
 
-Tap an address under **In your van** to preview the route. Your first ticket says **Exchange · 100 pts**. Drive to Market, then Exchange. The van hands over A on arrival, spends one tick unloading and credits 100 points. Opening the route or reading the map uses no ticks.
+Hover over a parcel or focus its load button to highlight its destination. On a phone, use its address or **Show on map**, then **Back to parcel**. **Preview route** lists the roads, waits, fuel and any purchases needed for that address. Inspecting the map and comparing jobs is free. Select a road to drive.
 
-At a pickup, choose whether to load the package or leave the slot free for another job. Loading and unloading each take one tick. After your first paid tutorial delivery you can keep playing or open the daily dispatch.
+Read the destination button before leaving. With 8 gal in the tank, a 10-gal road is out of reach. An 8-gal road can get you there, but unloading needs another gallon. A road can also cut you off from the other parcel’s address. The button shows which box would lose its payment. At a red crossing, **Wait for green** shows the fuel the van would burn idling. Reading the screen leaves the light where it is.
 
-An alternate drop pays less. If you can still make another paying trip, you choose whether to accept the offer or keep driving. At the last opportunity the van hands over everything that stop accepts, provided there is one tick to unload.
+## Use earnings to refuel
 
-## 3. Finish and compare your run
+On a map with a pump, the starter parcel’s delivery address is also the fuel station. The first delivery puts money in your balance. Open **Fuel station**, choose how many gallons to add and check the tank and balance you would have afterward. Press **Buy** to spend $2 per gallon. With cargo aboard, the pump can suggest enough fuel to reach an address and unload. Fuel left at the end has no resale value.
 
-When the clock runs out or no further delivery can earn points, the shift ends automatically. On the last drive, watch the van reach its stop. If the stop accepts your parcel and you have a tick to unload, the arrival screen shows the payment and your final score. With an empty van it shows why the shift ended. Choose **View results** to open the delivery receipt. Only your first attempt counts in the day’s standings.
+## Finish the shift
 
-## 4. Return when the day closes
+A main-address delivery happens automatically when you have fuel to unload. Some parcels also have an alternate address that pays less. If another paying trip is possible, you can accept the smaller payment now or keep the parcel. At the last opportunity the van unloads everything that stop accepts for 1 gal.
 
-A closed official map stays available in the archive with its final standings. Practice on that map does not add entries to the closed leaderboard. A new daily opens as a separate challenge.
+The shift ends when you can no longer earn another delivery payment, or when you choose **Finish early**. If you reach a working pump with an empty tank, money and available fuel can still keep a delivery within reach. Watch the van arrive, then select **View results**. Your receipt adds the delivery payments and subtracts fuel purchases.
 
-## 5. Play a winner's remix
+## Return to a city
 
-After the official ranking is finalized, each player in places 1–3, including everyone tied at those places, can propose one remix of that same map. A candidate must pass playability checks before it becomes a separate, optional bonus challenge. Players can compare what changed while the original map and ranking remain intact.
+A ranked shift resumes at its last confirmed move until midnight UTC. Finish before that cutoff to enter the daily standings. A completed ranked shift unlocks practice on the same city. Equal balances share a place, and a practice result never replaces your official one.
+
+After the day closes, the **Archive** holds the original city, standings and published remixes. Once all on-time finishes have been checked, everyone in places 1–3, including ties, can choose one change and finish a paying route to publish their version. Anyone can try that bonus map from its archive entry.

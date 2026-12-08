@@ -125,6 +125,10 @@ export function editedRouteValue(board,route) {
   return score(board,state);
 }
 
+export function nearestRoute(board) {
+  return planner(board).nearest(initialState(board)).actions;
+}
+
 export function analyzeBoard(board,target=null) {
   const initial = initialState(board);
   const solver = planner(board);

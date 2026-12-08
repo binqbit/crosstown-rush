@@ -1,27 +1,18 @@
 # Concept
 
-Crosstown Rush is a daily city-delivery puzzle with the feel of a small arcade game. You control one courier van with two cargo slots. Roads cost time, traffic lights open short windows, and packages have destinations and point values. The choice is rarely just left or right: taking a package now can close off a better delivery later.
+Crosstown Rush is a daily route puzzle played in one official Reddit community. Everyone gets the same city, one van with two cargo slots and one ranked shift. The aim is to finish with the most money left after buying fuel.
 
-## The appeal: see a better route
+## What makes a route interesting?
 
-At a market, one slot is full and another package is within reach. Pick it up and you can make two reliable deliveries. Drive past, deliver your starting package, and you can fit two deliveries for the far side of town. Both may get through a short green window and bring in more points. Miss it and a marked detour may still let you recover part of the score. This is a decision about the map, not a test of who taps first.
+One slot is already occupied when you pull into Market. A parcel for Library is waiting there. Take it, and you have a local delivery lined up. Pass it, and after your first delivery you will have room for two boxes bound for Harbor. The Harbor trip can pay more, but both boxes depend on the same crossing. On a map with a pump you also have to decide how much of your first payment to spend getting there.
 
-The choices come from information you can read: the road direction, where deliveries go, how much space you have, and when you can leave an intersection. Driving, picking up, dropping off, and waiting use game time. Reading the map or working out a plan does not.
+You can check the addresses, road costs and green windows before choosing. The van burns fuel when you drive, load, unload or idle at a light. Reading the map takes as long as you like within the daily shift.
 
-## Why play more than once?
+## Why come back?
 
-The first reward is finishing a shift and seeing what you managed to deliver. The second is spotting a route you want to try yourself: leave that package behind, take the green one action earlier, or save a delivery instead of abandoning the run. A score gives the improvement a number; a replay lets you see what changed.
+- **Finish a first route.** A parcel is already aboard at the depot. Reach its address with a gallon to unload and the van makes the delivery automatically. The receipt shows the payment and any money spent on fuel.
+- **Find a better route.** After the ranked attempt, replay the same map in practice. Leave the local job behind, save a gallon at the pump or try the alternate address. You can compare the new balance with the result you earned on your first run.
+- **Compare a shared puzzle.** Each UTC day has its own standings. Equal balances share a place. Yesterday's city and final standings stay in the archive, so players discussing a route can still try it.
+- **Give the community a new challenge.** After the day closes and its results are final, every player ranked first, second or third, including ties, can publish one remix. Choose a checked change, such as an earlier green light, and demonstrate a paying route. Other players can open your version from the archive. Their bonus runs leave the official standings intact.
 
-Everyone plays the same official daily map, so a result is something you can compare and discuss. Each map has its own leaderboard and keeps it in the archive. A new day gives everyone a fresh, shared problem; it does not erase yesterday's result or turn it into part of a lifetime grind.
-
-## Why aim for the leaderboard?
-
-A high finish is recognition, but it can also give you a turn as a level designer. The reward is the chance to make a **bonus challenge from the same map** once its official leaderboard closes. That is an invitation, not an obligation. A player who understood the map can change the decision other players face, rather than just having their name at the top.
-
-For example, a top player could propose moving a green window so yesterday's high-scoring route no longer lines up. The bonus version must still be playable. It is labeled as a remix of the original and carries no official daily points. The published original, its standings, every player's earlier result, and tomorrow's map all stay as they were.
-
-The design gives people different reasons to return. A newcomer can take a safe delivery and see progress. A regular can improve a route or weigh in on someone else's solution. A top player can leave a new puzzle the rest of the community can try. The editing reward does not give the author an advantage in a ranked run.
-
-## What stays out of the way
-
-Crosstown Rush is a solo route puzzle with shared competition, not a real-time race. Other players cannot alter a live official map, hide essential information, or buy a better score. The same timing rules apply whether you play with a touch screen or a keyboard.
+For a first trip from Depot to Exchange, see [How to play](how-it-works.md). For payments, map generation and the ranking rules, see [Game design](game-design.md).

@@ -23,21 +23,21 @@
 .enlarged .world-board { width: 145%; max-width: none; }
 .world-board path, .world-board circle, .world-board rect { stroke-linejoin: round; stroke-linecap: round; }
 /* Quiet everyday frontages leave the named buildings and route signs in focus. */
-.city-lot { opacity: .77; }
+.city-lot { opacity: .68; }
 .city-landmark, .city-freightYard, .city-parkBasin, .city-merchantCourt { opacity: 1; }
 .world-curb, .world-asphalt, .world-dashes { fill: none; }
-.world-curb { stroke: #596257; stroke-width: 11; }
+.world-curb { stroke: #767b69; stroke-width: 11; }
 .world-asphalt { stroke: #eee8cf; stroke-width: 8.6; }
 .world-dashes { stroke: #969783; stroke-width: 1.15; stroke-dasharray: 3 5; pointer-events: none; }
-.world-road.is-open .world-curb { stroke: #214e44; }
-.world-road.is-open .world-asphalt { stroke: #9bcfb7; }
-.world-road.is-open .world-dashes { stroke: #396e5a; }
+.world-road.is-open .world-curb { stroke: #194d45; stroke-width: 12; }
+.world-road.is-open .world-asphalt { stroke: #397969; }
+.world-road.is-open .world-dashes { stroke: #b0d5c2; }
 .world-board .world-span-gap, .world-board .world-span-rail { fill: none; stroke-linecap: butt; }
 .world-span-gap { stroke: #f4eed7; stroke-width: 25; }
 .world-span-rail { stroke: #777971; stroke-width: 15; }
 .world-trail-glow { fill: none; stroke: #fad08b; stroke-width: 16; opacity: .95; }
 .world-lane-arrow { fill: none; stroke: #4f574d; stroke-width: 2.3; }
-.world-road.is-open .world-lane-arrow { stroke: #174f42; }
+.world-road.is-open .world-lane-arrow { stroke: #fffce9; stroke-width: 2.6; }
 .world-road.is-traveled .world-curb { stroke: #84451c; stroke-width: 12; }
 .world-road.is-traveled .world-asphalt { stroke: #efbb78; }
 .world-road.is-traveled .world-dashes { stroke: #925727; stroke-dasharray: 1 4; stroke-width: 2.2; }
@@ -51,8 +51,11 @@
   text-anchor: middle; fill: #263638; font-weight: 750; paint-order: normal;
 }
 .world-tag text { font-family: var(--body,system-ui,sans-serif); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+.world-tag-unit { font-size: 8.5px; font-weight: 650; }
 .world-arrow { fill: none; stroke: #59685b; stroke-width: 1.8; }
-.world-road.is-open .world-tag > rect { fill: #e9efdb; stroke: #628279; }
+.world-road.is-open .world-tag > rect { fill: #e1f1e6; stroke: #195b50; stroke-width: 1.5; }
+.world-road.is-open .world-tag text { fill: #174c42; }
+.world-road.is-open .world-arrow { stroke: #195b50; }
 .world-lamp rect { fill: #363b37; }
 .world-lamp .red-light { fill: #ff9069; }
 .world-lamp .green-light { fill: #696658; }
@@ -62,7 +65,7 @@
 .world-hub { fill: #647260; }
 .world-sign-back { fill: #fff9e8; stroke: #696d59; stroke-width: 1; }
 .world-sign text { font-size: 12.5px; letter-spacing: -.14px; }
-.world-stop.is-open .world-sign-back { fill: #105c50; stroke: #f7ffda; stroke-width: 1.7; }
+.world-stop.is-open .world-sign-back { fill: var(--trip-road,#16584d); stroke: #f7ffda; stroke-width: 1.7; }
 .world-stop.is-open .world-hub { fill: #f6ffd6; }
 .world-stop.is-open .world-sign text, .world-stop.is-here .world-sign text { fill: #fffdf3; }
 .world-stop.is-open .world-junction { fill: #136354; stroke: #e4f1d2; stroke-width: 1.8; }
@@ -72,27 +75,31 @@
 .world-stop.is-open.is-empty-ending .world-sign-back { fill: #685342; stroke: #fff4d2; }
 .world-stop.is-open.is-empty-ending .world-sign .world-place-cost { fill: #ffecb5; }
 .world-stop.is-here .world-sign .world-place-cost { fill: #ffe1a8; }
-.world-stop[data-map-action]:hover .world-sign-back, .world-stop[data-map-action]:focus-visible .world-sign-back { stroke: #fff; stroke-width: 2.5; fill: #073e36; }
+.world-stop:is(.is-open,.is-here) .world-sign .world-place-cost.has-cargo-warning { fill: #ffe09e; font-weight: 750; }
+.world-stop[data-map-action]:is(:hover,:focus-visible) .world-sign-back { stroke: #fff; stroke-width: 2.5; }
 .world-stop:focus-visible { outline: none; }
 .world-stop:focus-visible .world-junction { stroke: #171f1d; stroke-width: 3; }
 .world-badge.is-pickup rect { fill: #ffbb6e; }
+.world-badge.is-pickup path { stroke: #623919; }
+.world-badge.is-fuel rect { fill: #b5e4d2; stroke: #32634e; stroke-width: .6; }
+.world-badge.is-fuel path { stroke: #123d34; }
 .world-badge.is-recovery rect { fill: #d3c9dd; }
-.world-badge path, .world-effect-icon { fill: none; stroke: #293d37; stroke-width: 1.7; }
+.world-badge path { fill: none; stroke: #293d37; stroke-width: 1.7; }
 .world-courier { pointer-events: none; }
-.world-effect { transform: translateY(-23px); opacity: 0; animation: courier-event 790ms ease-out; }
-.world-effect rect { fill: #ffe1a8; stroke: #6f5840; }
-.world-effect text { font-size: 10px; }
-.world-effect.is-payout rect { fill: #18564a; stroke: #fff0cb; stroke-width: 1.4; }
-.world-effect.is-payout text { fill: #fff4ce; }
-.world-effect.on-arrival { animation-delay: var(--drive-duration); }
-@keyframes courier-event {
-  0% { transform: translateY(-16px) scale(.82); opacity: 0; }
-  18%, 70% { opacity: 1; }
-  38% { transform: translateY(-26px) scale(1); }
-  100% { transform: translateY(-35px); opacity: 0; }
+.world-effect { opacity: 0; }
+.world-effect rect { fill: #fff0cb; stroke: #7b4c24; stroke-width: 1.4; }
+.world-effect text { fill: #613c1d; font-size: 10.5px; }
+.world-effect.is-payout rect { fill: var(--trip-earned,#286447); stroke: #f3ffdc; }
+.world-effect.is-payout text { fill: #fffef2; }
+.world-effect.is-refuel rect { fill: #c7ecdc; stroke: #346e56; }
+.world-effect.is-refuel text { fill: #123e31; }
+@media (prefers-reduced-motion: no-preference) {
+  .world-effect:not(.on-arrival) { animation: courier-event 1250ms ease-out; }
 }
-@media (prefers-reduced-motion: reduce) {
-  .world-effect { animation: none; }
+@keyframes courier-event {
+  from { transform: translateY(2px); opacity: 0; }
+  14%, 82% { transform: translateY(0); opacity: 1; }
+  to { transform: translateY(-2px); opacity: 0; }
 }
 @media (forced-colors: active) {
   .world-board { background: Canvas; }
@@ -104,12 +111,13 @@
 }
 .world-stem { stroke: #656f5d; stroke-width: 1.2; pointer-events: none; }
 .world-stop.is-open .world-stem { stroke: #155950; stroke-width: 1.8; }
-.world-road.is-preview:not(.is-traveled) .world-asphalt { stroke: #125d52; }
+.world-road.is-preview:not(.is-traveled) .world-asphalt { stroke: #124e45; }
 .world-road.is-preview .world-curb { stroke: #1a4d42; }
 .world-road.is-preview:not(.is-traveled) .world-dashes, .world-road.is-preview:not(.is-traveled) .world-lane-arrow { stroke: #d8efd8; }
 .world-road.is-traveled.is-preview .world-curb { stroke: #0f4638; stroke-width: 16; }
 .world-road.is-preview .world-tag > rect { stroke: #1a4d42; stroke-width: 1.6; }
-.world-stop.is-preview .world-sign-back { fill: #073e36; stroke: #fff8d3; stroke-width: 2.5; }
+.world-stop.is-preview .world-sign-back { stroke: #fff8d3; stroke-width: 2.5; }
+.world-stop.is-open.is-preview:not(.is-empty-ending) .world-sign-back { fill: #073e36; }
 .world-stop.is-preview .world-junction { stroke-width: 3; stroke: #fffce3; }
 .world-touch-stop, .world-van-hit { fill: transparent; pointer-events: visibleFill; }
 .world-building-hit { fill: transparent; }
@@ -123,9 +131,38 @@
 .world-stop.is-dropoff:not(.is-open):not(.is-here) .world-sign-back { fill: #e6f4ff; stroke: #356380; stroke-width: 1.5; }
 .world-badge.is-delivery rect { fill: #c2e5ff; }
 .world-badge.is-delivery path { stroke: #174f79; }
+.world-badge.is-delivery:not(.is-prospective) path { fill: #245b7c; }
+.world-badge.is-prospective rect { fill: #fffaf0; stroke: #3e6b86; stroke-width: 1; stroke-dasharray: 2 1.7; }
+.world-badge.is-prospective.is-recovery rect { stroke: #74546f; }
+.world-stop .world-sign .world-badge .world-parcel-ids { fill: #263d49; font-size: 9px; letter-spacing: 0; }
+.world-stop .world-sign .world-badge.is-pickup .world-parcel-ids { fill: #55300f; }
 .world-guideline { fill: none; stroke: #245680; stroke-width: 3.4; stroke-dasharray: 7 6; pointer-events: none; }
+.world-road.is-open:not(.is-traveled) .world-guideline { stroke: #b3deff; }
 .world-stop.is-guide-target .world-sign-back { stroke: #195780; stroke-width: 2.7; }
+.world-road.is-fuel-blocked:not(.is-traveled) .world-curb { stroke: #956c58; }
+.world-road.is-fuel-blocked:not(.is-traveled) .world-dashes { stroke: #875331; stroke-dasharray: 1 4; }
+.world-road.is-fuel-blocked .world-tag > rect,
+.world-stop.is-fuel-blocked:not(.is-open) .world-sign-back { fill: #f8e5d4; stroke: #874d30; stroke-dasharray: 3 2; }
+.world-stop.is-signal-blocked .world-sign-back { fill: #fff1de; stroke: #a56f52; }
+.world-stop:is(.is-signal-blocked,.is-fuel-blocked) .world-sign .world-place-cost { fill: #743b22; }
+.world-locator-ring, .world-locator-rim, .world-locator-frame { display: none; fill: none; pointer-events: none; }
+.world-stop.is-stop-linked :is(.world-locator-ring,.world-locator-rim,.world-locator-frame) { display: inline; }
+.world-locator-rim { stroke: #fff8e5; stroke-width: 6; }
+.world-locator-ring, .world-locator-frame { stroke: var(--trip-locator,#6d2e60); stroke-width: 3; }
+.world-locator-frame { filter: drop-shadow(0 0 1px #fff8e5); }
+.world-stop.is-stop-linked .world-stem { stroke: var(--trip-locator,#6d2e60); stroke-width: 2; }
+.world-stop.is-stop-linked:not(.is-open,.is-here,.is-fuel-blocked,.is-signal-blocked) .world-sign-back { fill: #f6e4ef; }
+.world-stop.is-stop-linked:not(.is-open,.is-here,.is-fuel-blocked,.is-signal-blocked) .world-sign > text { fill: #532746; }
+.world-stop.is-stop-linked .world-locator-ring { transform-origin: 0 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .world-stop.is-stop-linked .world-locator-ring { animation: locate-junction 360ms ease-out; }
+  @keyframes locate-junction { from { transform: scale(1.6); } }
+}
+.trip-board:has(.trip-location-note) .city-map { max-height: min(66svh, 640px); }
 @media (forced-colors:active) {
-  .world-guideline { stroke: LinkText; }
+  .world-road .world-guideline, .world-road.is-open:not(.is-traveled) .world-guideline { stroke: LinkText; }
   .world-stop.is-guide-target .world-sign-back { stroke: Highlight; stroke-dasharray: 5 2; }
+  .world-stop.is-fuel-blocked .world-sign-back, .world-road.is-fuel-blocked .world-tag > rect { stroke: GrayText; }
+  .world-locator-rim { stroke: Canvas; }
+  .world-locator-ring, .world-locator-frame, .world-stop.is-stop-linked .world-stem { stroke: Highlight; forced-color-adjust: none; }
 }

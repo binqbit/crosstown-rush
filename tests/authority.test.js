@@ -131,6 +131,39 @@ test('two workers opening an uncatalogued date publish one city that survives re
   } finally {restarted.close();}
 });
 
+test('the bundled authority freezes a newly qualified fuel map and leaves an existing single-tank day intact', async t => {
+  const {store,now,setTime,call} = setup(t);
+  const legacy = await call('POST',url('start'),{},alice);
+  const defaultService = createService(store,{now});
+  assert.deepEqual((await defaultService.handle('POST',url('start'),{},alice)).board,legacy.board);
+  assert.equal(legacy.board.fuel,undefined);
+  setTime(tomorrow+'T12:00:00Z');
+  const fresh = await defaultService.handle('POST',url('start',tomorrow),{},alice);
+  assert.ok(fresh.board.fuel.initial > 0 && fresh.board.fuel.initial < fresh.board.H);
+  assert.equal(fresh.state.bought,0);
+  assert.equal(fresh.points,0);
+  setTime('2026-11-26T12:00:00Z');
+  const restored = createService(store,{now,getPrepared(){throw Error('Archive attempted to requalify the previous map');}});
+  assert.deepEqual((await restored.handle('GET',url('practice',tomorrow),null,alice)).board,fresh.board);
+});
+
+test('when both generated candidates miss the fuel difficulty the bounded retry still opens the correct daily', async t => {
+  const {generate} = await import('../src/content/calendar.js');
+  const {qualifyFuelDay} = await import('../src/content/fuel-pack.js');
+  const {store,now,setTime} = setup(t);
+  const date = '2034-05-08', seed = 'a1'.repeat(32);
+  const first = generate(date,seed,[]);
+  assert.equal(qualifyFuelDay(first),null);
+  const key = 'courier:v1:generation-seed:v1';
+  await store.atomic([key],() => ({set:[[key,seed]],result:true}));
+  setTime(date+'T12:00:00Z');
+  const result = await createService(store,{now}).handle('POST',url('start',date),{},alice);
+  assert.ok(result.board.fuel);
+  assert.equal(result.difficulty,first.reserve.difficulty);
+  assert.equal(result.state.bought,0);
+  assert.deepEqual(result.actions,[]);
+});
+
 test('all four tied at third qualify, each publishes once with a valid replay and a removed bonus stays claimed', async t => {
   const { call,complete,setTime,service } = setup(t);
   const players = ['A','B','C','D','E','F','G'].map(userId => ({userId, username:userId}));

@@ -142,6 +142,9 @@
 .ledger-personal > .icon { color: #806229; width: 25px; height: 25px; }
 .ledger-personal p { font-size: .64rem; color: #6a572d; }
 .ledger-personal strong { display: block; font: 700 1.65rem/1.15 var(--dispatch-display); }
+.ledger-personal { flex-wrap: wrap; }
+.ledger-personal > div { flex: 1 1 13rem; }
+.ledger-personal > div > span { font-size: .87rem; }
 .ledger-scores { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; table-layout: fixed; }
 .ledger-scores td, .ledger-scores th { padding: 8px clamp(10px, 2vw, 26px); text-align: left; }
 .ledger-scores th { background: #edf0de; font-size: .67rem; text-transform: uppercase; letter-spacing: .1em; color: #425e52; }
@@ -184,7 +187,7 @@
   .dispatch-home .dispatch-stage { grid-template-columns: 1fr; }
   .dispatch-scene { min-height: clamp(176px,37vw,232px); }
   .dispatch-art { object-position: 63% 79%; }
-  .dispatch-scene::before { background: linear-gradient(90deg,#0c3433fa 1%,#123b35de 25%,#10373545 54%,transparent 73%); }
+  .dispatch-scene::before { background: linear-gradient(90deg,#0c3433fa 1%,#123b35e8 35%,#103735ae 63%,transparent 91%); }
   .dispatch-billing { padding: 18px 20px; }
   .dispatch-home .dispatch-kicker { font-size: .65rem; }
   .dispatch-kicker span { width: 15px; }

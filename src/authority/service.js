@@ -1,5 +1,5 @@
-import { randomBytes, randomUUID } from 'node:crypto';
-import { RULES_VERSION, initialState, applyAction, replay, score } from '../game/rules.js';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { RULES_VERSION, initialState, applyAction, replay, score, maxRouteLength } from '../game/rules.js';
 import { resolveTurn, settleTurn, replayTurns } from '../game/player-turn.js';
 
 const prefix = 'courier:v1:';
@@ -53,6 +53,7 @@ function acceptedAction(input) {
   const [op, ...args] = input;
   if (op === 'drop' && args.length > 0 && new Set(args).size === args.length) return [op, ...args.sort()];
   if ((op === 'move' || op === 'pick') && args.length === 1) return [op, ...args];
+  if (op === 'refuel' && args.length === 1 && /^[1-9]\d*$/.test(args[0])) return [op, args[0]];
   if ((op === 'wait' || op === 'wait-green' || op === 'finish') && !args.length) return [op];
   fail(400, 'Invalid action.');
 }
@@ -112,8 +113,11 @@ function batchLimit(n) {
 }
 
 async function bundledDay(day,store) {
-  const calendar = await import('../content/calendar.js');
-  if (!calendar.afterPreparedDates(day)) return calendar.getPrepared(day);
+  const [calendar,{qualifyFuelDay}] = await Promise.all([import('../content/calendar.js'),import('../content/fuel-pack.js')]);
+  if (!calendar.afterPreparedDates(day)) {
+    const prepared = calendar.getPrepared(day);
+    return qualifyFuelDay(prepared) ?? prepared;
+  }
   const seedKey = prefix+'generation-seed:v1';
   const seed = await store.get(seedKey) ?? await store.atomic([seedKey], ([existing]) => {
     if (existing) return {result:existing};
@@ -122,7 +126,22 @@ async function bundledDay(day,store) {
   });
   const midnight = Date.parse(day);
   const previous = Array.from({length:30},(_,i) => infoKey(dayOf(midnight-(i+1)*86400000)));
-  return calendar.generate(day,seed,await store.many(previous));
+  const history = await store.many(previous);
+  const prepared = calendar.generate(day,seed,history);
+  const fueled = qualifyFuelDay(prepared);
+  if (fueled) return fueled;
+  // A seed's original pair can lose its strategic fork or change difficulty
+  // after fuel pricing. Try one fresh pair, then use the already certified
+  // single-tank map to keep dispatch available with its scheduled difficulty.
+  const retrySeed = createHash('sha256').update(seed + ':fuel-v1:' + day).digest('hex');
+  try {
+    const retry = qualifyFuelDay(calendar.generate(day,retrySeed,history));
+    if (retry) return retry;
+  } catch (error) {
+    console.warn('Could not build the second fuel candidate pair for '+day+': '+error.message);
+  }
+  if (prepared) console.warn('Publishing the certified single-tank fallback for '+day);
+  return prepared;
 }
 
 export function createService(store, { getPrepared = bundledDay, now = Date.now } = {}) {
@@ -275,7 +294,7 @@ export function createService(store, { getPrepared = bundledDay, now = Date.now 
     const result = await settle(day, id, pack);
     const turn = result.log && confirmedTurn(result.log,sequence);
     if (!turn || JSON.stringify(turn.action) !== JSON.stringify(action)) {
-      fail(422, 'That action is unavailable at this stop and tick.');
+      fail(422, 'That action is unavailable at your current stop. Check the fuel gauge and open roads.');
     }
     return attemptView(pack, day, result.log,turn.end);
   }
@@ -327,7 +346,7 @@ export function createService(store, { getPrepared = bundledDay, now = Date.now 
     checkBody(body, ['editId', 'actions']);
     const edit = pack.edits.find(item => item.id === body.editId);
     if (!edit) fail(422, 'Choose a verified change for this map.');
-    if (!Array.isArray(body.actions) || body.actions.length < 1 || body.actions.length > edit.board.H + 1) fail(422, 'Provide a complete demonstration route.');
+    if (!Array.isArray(body.actions) || body.actions.length < 1 || body.actions.length > maxRouteLength(edit.board)) fail(422, 'Provide a complete demonstration route.');
     const actions = body.actions.map(acceptedAction);
     const claim = claimKey(day, id);
     const bonus = { id: randomUUID(), userId: id, author: displayName(identity), label: edit.label, editId: edit.id, actions };

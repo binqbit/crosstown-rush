@@ -17,6 +17,15 @@ export function validateBoard(board) {
       board.nodes.some(node => typeof node !== 'string' || !node)) {
     throw new Error('Invalid city stops');
   }
+  if (board.fuel !== undefined) {
+    const fuel = board.fuel;
+    if (!fuel || !Number.isSafeInteger(fuel.initial) || fuel.initial < 1 || fuel.initial >= board.H ||
+        !Number.isSafeInteger(fuel.price) || fuel.price <= 0 ||
+        !Array.isArray(fuel.stations) || !fuel.stations.length ||
+        fuel.stations.length !== new Set(fuel.stations).size || fuel.stations.some(node => !nodes.has(node))) {
+      throw new Error('Invalid fuel supply');
+    }
+  }
   const roads = new Set();
   for (const {src, dst, cost, windows} of board.edges) {
     const key = JSON.stringify([src, dst]);
@@ -49,7 +58,17 @@ export function validateBoard(board) {
 }
 
 export function initialState(board) {
-  return {node: board.start, t: 0, status: board.parcels.map((_, i) => i === 0 ? CARRIED : WAITING), terminal: false};
+  const state = {node: board.start, t: 0, status: board.parcels.map((_, i) => i === 0 ? CARRIED : WAITING), terminal: false};
+  if (board.fuel) state.bought = 0;
+  return state;
+}
+
+export function fuelLeft(board, state) {
+  return (board.fuel ? board.fuel.initial + state.bought : board.H) - state.t;
+}
+
+export function maxRouteLength(board) {
+  return board.H + (board.fuel ? board.H - board.fuel.initial : 0) + 1;
 }
 
 export function score(board, state) {
@@ -57,7 +76,16 @@ export function score(board, state) {
     if (state.status[i] === DELIVERED) return points + parcel.value;
     if (state.status[i] === RECOVERED) return points + parcel.partial;
     return points;
-  }, 0);
+  }, board.fuel && state.bought ? -state.bought * board.fuel.price : 0);
+}
+
+export function affordableFuel(board, state) {
+  if (!board.fuel || state.terminal) return 0;
+  return Math.min(board.H - board.fuel.initial - state.bought, Math.floor(score(board,state) / board.fuel.price));
+}
+
+export function fuelOffer(board, state) {
+  return board.fuel?.stations.includes(state.node) ? affordableFuel(board,state) : 0;
 }
 
 export function legalActions(board, state) {
@@ -65,7 +93,9 @@ export function legalActions(board, state) {
   const cargo = state.status.filter(phase => phase === CARRIED).length;
   const accepted = [];
   const actions = [];
+  const fuel = fuelLeft(board,state);
   for (const [i, parcel] of board.parcels.entries()) {
+    if (fuel < 1) break;
     if (state.status[i] === CARRIED && (state.node === parcel.drop || state.node === parcel.recovery)) {
       accepted.push(parcel.id);
     } else if (state.status[i] === WAITING && state.node === parcel.origin && cargo < 2) {
@@ -77,12 +107,15 @@ export function legalActions(board, state) {
   if (accepted.length === 2) actions.push(['drop', ...accepted]);
   for (const id of accepted) actions.push(['drop', id]);
   for (const road of board.edges) {
-    if (road.src !== state.node || state.t + road.cost > board.H) continue;
+    if (road.src !== state.node || road.cost > fuel) continue;
     if (!road.windows.length || road.windows.some(([open, close]) => open <= state.t && state.t < close)) {
       actions.push(['move', road.dst]);
     }
   }
-  actions.push(['wait'], ['finish']);
+  if (fuel > 0) actions.push(['wait']);
+  const offer = fuelOffer(board,state);
+  for (let gallons = 1; gallons <= offer; gallons++) actions.push(['refuel',String(gallons)]);
+  actions.push(['finish']);
   return actions;
 }
 
@@ -99,6 +132,7 @@ export function applyAction(board, state, action) {
   if (!legal) throw new Error('That action is unavailable from this stop');
 
   if (kind === 'finish') return {...state, terminal: true};
+  if (kind === 'refuel') return {...state, bought: state.bought + Number(args[0])};
   let node = state.node;
   let t = state.t + 1;
   let status = state.status;
@@ -113,10 +147,12 @@ export function applyAction(board, state, action) {
       return node === parcel.drop ? DELIVERED : RECOVERED;
     });
   }
-  return {node, t, status, terminal: t === board.H};
+  const after = {...state, node, t, status, terminal: t === board.H};
+  if (board.fuel && fuelLeft(board,after) === 0 && !fuelOffer(board,after)) after.terminal = true;
+  return after;
 }
 
 export function replay(board, actions) {
-  if (!Array.isArray(actions) || actions.length > board.H + 1) throw new Error('Invalid route length');
+  if (!Array.isArray(actions) || actions.length > maxRouteLength(board)) throw new Error('Invalid route length');
   return actions.reduce((state, action) => applyAction(board, state, action), initialState(board));
 }
