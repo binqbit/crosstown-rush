@@ -1,6 +1,9 @@
 {
   "$schema": "https://developers.reddit.com/schema/config-file.v1.json",
   "name": "crosstown-rush",
+  "marketingAssets": {
+    "icon": "assets/reddit-icon.png"
+  },
   "post": {
     "dir": "dist/client",
     "entrypoints": {

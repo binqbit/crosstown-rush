@@ -13,6 +13,10 @@
   font-family: 'DM Sans', sans-serif;
 }
 .dispatch-home { max-width: 1250px; }
+.dispatch-info-links { display: flex; gap: 1.25rem; flex-wrap: wrap; padding-top: 12px; font-size: .875rem; }
+.dispatch-info-links a { color: var(--dispatch-soft); padding-block: .5rem; }
+.dispatch-ledger.player-info { max-width: 76ch; line-height: 1.6; }
+.player-info > p { margin-top: 1rem; }
 .dispatch-home .dispatch-stage {
   display: grid; grid-template-columns: minmax(0,1.05fr) minmax(0,1fr); isolation: isolate;
   border: 1px solid #728776; border-radius: 13px; overflow: hidden;

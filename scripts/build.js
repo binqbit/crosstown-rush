@@ -19,6 +19,7 @@ export function buildClient(watch = false) {
       emptyOutDir: true,
       watch: watch ? {} : null,
       target: 'es2022',
+      license: {fileName: 'third-party-licenses.txt'},
       rolldownOptions: {input: [at('src/client/index.html'), at('src/client/preview.html')]},
       sourcemap: false
     }

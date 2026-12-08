@@ -1,40 +1,42 @@
 # Crosstown Rush
 
-Crosstown Rush is a daily courier puzzle for Reddit. Everyone gets the same city map and one van with two cargo slots. Choose which packages to pick up and tap the next stop. Your van delivers automatically at the main address. A road into a dead end shows what it will pay before you commit.
+Crosstown Rush is a daily courier puzzle for Reddit. Everyone in the official community gets the same city, a van with two cargo slots and one ranked shift per UTC day. Bring home the most money after fuel costs. The challenge is deciding which deliveries fit together before you commit to a one-way street.
 
-The clock advances when you act, not while you think. Take the nearby package for a reliable score, or leave room for a higher-value run across town. Compare routes on the daily leaderboard, then return to old maps for practice or to try a separate challenge shaped by a top player.
+## Play a shift
 
-## Play locally
+1. Choose **Open game** on the Reddit post. **Play tutorial** gives you a practice van with a parcel already aboard. **Try fuel & deliveries** lets you practice buying fuel. Opening the post or either tutorial leaves your ranked attempt available.
+2. At a pickup, use **+** in a free cargo slot. Check the destination, its payment and the fuel needed. You can leave a box behind. Choose the next stop on the map or in the road list. Driving, loading, unloading and waiting at a light burn fuel. Reading the map is free.
+3. The van delivers automatically at a parcel’s main address. Some stops accept a smaller payment. On maps with a pump, your starter delivery pays for a refill at $2 per gallon. The shift ends when you finish it or have no more paying deliveries within reach. Choose **View results** to see your receipt.
 
-Use Node.js 22.13 or newer and npm. From the project directory run:
+## The daily competition
+
+Sign in and choose **Start ranked shift** for your one official attempt. Return to the same post to resume your confirmed moves. Finish before midnight UTC to enter that day’s standings. Equal earnings share a place. After finishing, try another route in practice and see what you could have earned. The daily leaderboard keeps your first result.
+
+Each new day has a fresh city. The **Archive** keeps previous cities and standings. After a day closes and its scores are final, everyone in places 1–3, including ties, may publish one remix. Choose an available road, signal or parcel edit and complete a paying route on it. Other players can play the published version from the archive. The original city keeps its own standings.
+
+## Host it on Reddit
+
+The game is designed for one official subreddit. The app owner submits an unlisted version for Reddit review and installs the approved version in the community they moderate. Set the app’s global **officialSubreddit** to the community name. In the subreddit’s moderator menu, choose **Open or create Crosstown Rush**. Share that post with players. It opens the current UTC day automatically, so moderators can keep the same link every day.
+
+To moderate a bonus map, open it from the archive and note its original UTC date and displayed **Remix ID**. Use **Remove a Crosstown Rush remix** in the moderator menu. Players can reach the hosting moderators through **Message the mods** on the subreddit. The game’s **Privacy policy** and **Terms of play** are available from **Daily shift**.
+
+## Run and build from source
+
+With Node.js 22.13 or newer and npm, run the following from the repository root.
 
 ```sh
 npm ci
 npm run dev
 ```
 
-Open [Crosstown Rush on localhost](http://127.0.0.1:4173). The tutorial is available immediately. Starting the daily assigns the browser its ranked attempt. The local server stores moves, scores and published remixes in `.local/couriers.sqlite`. Keeping the browser cookie lets you resume after restarting the server. The development calendar includes reproducible sample puzzles from November 23 through December 25, 2026. After that, the server generates each new UTC day's puzzle automatically.
+Open [the local game](http://127.0.0.1:4173) or [the fuel tutorial](http://127.0.0.1:4173/#fuel). The local game keeps a browser-specific courier and a SQLite database in `.local/`. On Reddit, the account comes from Reddit and the official installation keeps game records in Devvit Redis.
 
-## Run on Reddit
+`npm run build:reddit` builds the two Reddit views and the game server. `npm run check:reddit` verifies the release package locally. For playtesting, publishing, installing a reviewed version and checking the live post, follow the [Reddit deployment guide](DEPLOYMENT.md).
 
-Build the game with `npm run build:reddit`. The Devvit post opens the game in an expanded view. Ranked play uses the account supplied by Reddit. The official installation keeps its own private generator seed and saves each day's verified map in Redis, so everyone plays the same city and can return to it in the archive. A new installation can generate its first map immediately. You can also supply a private calendar for specific launch dates. [Optional calendar preparation](scripts/preparation/README.md)
+## Game documentation
 
-Sign in with `npx devvit login` using a developer account that moderates the test community. Run `npm run playtest -- SUBREDDIT` to install the test build there. After installation, set the global `officialSubreddit` to that community’s name with `npx devvit settings set officialSubreddit` in a second terminal. The moderator menu action **Open or create Crosstown Rush** creates the game post. The same post opens each new UTC day and provides access to the archive. [Reddit’s Devvit documentation](https://developers.reddit.com/docs/capabilities/devvit-web/devvit_web_overview)
-
-## Verify the game
-
-```sh
-npm test
-python3 -m unittest discover -s tests
-npm run build
-npm run test:browser
-```
-
-The browser check uses Chrome or Chromium and a temporary local database. Set `CHROME_BIN` to the browser executable if it is outside your search path. It plays a shift, restores a confirmed route, improves the score in practice and publishes a remix. It also opens a generated city for two couriers and advances the test clock to check that the next daily opens.
-
-## Docs
-
-- [Game design](docs/game-design.md) explains the rules, a worked route and how daily maps are chosen.
-- [Concept](docs/concept.md): the game, the daily competition, and why a top finish matters.
-- [How It Works](docs/how-it-works.md): from opening a map to replaying a community remix.
-- [Architecture](docs/architecture.md): how daily maps, verified results, and remixes fit together.
+- [Concept and motivation](docs/concept.md) explains the delivery choices, practice and the reward for a top finish.
+- [How to play](docs/how-it-works.md) follows a player through a shift and into the archive.
+- [Game design](docs/game-design.md) covers fuel, scoring, map generation, difficulty and worked routes.
+- [Architecture](docs/architecture.md) explains how the official day, account, standings and remixes fit together.
+- [Privacy policy](docs/privacy.md) and [terms of play](docs/terms.md) are the same texts available in the game.

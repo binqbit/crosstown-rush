@@ -13,7 +13,7 @@ import {esc,icon,btn,link,gallons,money,remixLabel} from './view.js'
 import {cargoRack,describe,finishBanner,finishReason,pumpEstimate,shiftView,transitMap,turnChoices} from './shift.js'
 import {onCourierParked} from './map.js'
 import {bindMapHighlights,revealMapStop} from './map-highlights.js'
-import {home,heading,standings,archive,archiveDay,rememberTutorialDelivery,rememberRankedCourier} from './dispatch.js'
+import {home,heading,playerInfo,standings,archive,archiveDay,rememberTutorialDelivery,rememberRankedCourier} from './dispatch.js'
 
 const content=document.querySelector('#content')
 const announcer=document.querySelector('#announcement')
@@ -311,6 +311,8 @@ async function navigate() {
       let issue=''
       try{const info=await api('today');if(token!==revision)return;today=info;scheduleDate()}catch(error){if(token!==revision)return; today=null;issue=networkMessage(error)}
       content.innerHTML=home(today,issue)
+    } else if(section==='privacy' || section==='terms') {
+      content.innerHTML=playerInfo(section)
     } else if(section==='standings') {
       let date=day
       if(!date||!today){const info=await api('today');if(token!==revision)return;today=info;date=day||info.day;scheduleDate()}

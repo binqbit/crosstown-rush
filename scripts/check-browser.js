@@ -251,6 +251,14 @@ try {
   await page.locator('[data-do="start"]').waitFor();
   assert.match(await page.locator('.dispatch-job-copy').innerText(),/choose Drive to Market/i);
   assert.match(await page.locator('#ranked-title').locator('..').innerText(),/starting uses your one ranked attempt/i);
+  for (const name of ['Privacy policy','Terms of play']) {
+    await page.getByRole('link',{name,exact:true}).click();
+    await page.getByRole('heading',{name,exact:true}).waitFor();
+    await page.reload();
+    await page.getByText(/Message the mods/).waitFor();
+    await page.getByRole('link',{name:'Back to daily shift'}).click();
+    await page.getByRole('button',{name:'Start ranked shift'}).waitFor();
+  }
   await shot('dispatch'); await noOverflow();
   await page.locator('.dispatch-job').getByRole('link',{name:'Play tutorial'}).click();
   await page.getByRole('heading',{name:'Your first delivery',exact:true}).waitFor();

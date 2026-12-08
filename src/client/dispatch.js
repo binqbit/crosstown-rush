@@ -1,6 +1,8 @@
 import {btn,link,dateLabel,difficultyName,esc,icon,money,remixLabel} from './view.js'
 import {tutorial} from '../game/tutorial.js'
 import cover from './assets/dispatch.webp'
+import privacy from '../../docs/privacy.md?raw'
+import terms from '../../docs/terms.md?raw'
 import './dispatch.css'
 
 const primary = 'button dispatch-button dispatch-primary'
@@ -88,7 +90,15 @@ export function home(today,notice) {
     '<div class="dispatch-billing"><p class="dispatch-kicker"><span></span>Daily courier puzzle</p>'+
     '<h1 id="dispatch-title" class="dispatch-title">Crosstown <em>Rush</em></h1>'+
     '<p class="dispatch-goal">Pick up parcels, plan your fuel stops and finish with the most money.</p></div></div>'+
-    '<div class="dispatch-orders">'+(rankedFirst?rankedTicket(today,true)+lessonTicket(false):lessonTicket(true)+rankedTicket(today,false))+'</div></div></div>'
+    '<div class="dispatch-orders">'+(rankedFirst?rankedTicket(today,true)+lessonTicket(false):lessonTicket(true)+rankedTicket(today,false))+'</div></div>'+
+    '<footer class="dispatch-info-links"><a href="#privacy">Privacy policy</a><a href="#terms">Terms of play</a></footer></div>'
+}
+
+export function playerInfo(section) {
+  const [title,...paragraphs] = (section==='privacy'?privacy:terms).trim().split(/\r?\n\s*\r?\n/)
+  return '<article class="dispatch-ledger player-info">'+heading(title.replace(/^# /,''),'Crosstown Rush','book')+
+    link('#daily','Back to daily shift','ledger-back','left')+
+    paragraphs.map(text=>'<p>'+esc(text)+'</p>').join('')+'</article>'
 }
 
 export function heading(title,caption,ic) {
