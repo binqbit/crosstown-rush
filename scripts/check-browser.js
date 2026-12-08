@@ -51,11 +51,62 @@ try {
     }
   }
   browser=await chromium.launch({executablePath,headless:true});
+  const signedOut=await browser.newPage();
+  await signedOut.route('**/api/today',route=>route.fulfill({json:{
+    day,open:true,authenticated:false,username:null,difficulty:'entry',attempt:null
+  }}));
+  const rankRequests=[];
+  signedOut.on('request',request=>{
+    if(request.url().includes('/start'))rankRequests.push(request.url());
+  });
+  await signedOut.goto(origin);
+  const signIn=signedOut.getByRole('button',{name:'Sign in with Reddit'});
+  await signIn.click();
+  await signedOut.getByText('Open this post in Reddit and sign in from the account menu to play ranked.',{exact:true}).first().waitFor();
+  // Capture the real SDK effect at the browser boundary without signing in to Reddit.
+  await signedOut.evaluate(()=>{
+    globalThis.devvit={context:{postId:'t3_example'}};
+    addEventListener('message',event=>{
+      if(event.data?.type==='devvit-internal' && event.data.loginPrompt)globalThis.loginEffect=true;
+    });
+  });
+  await signIn.press('Enter');
+  await signedOut.waitForFunction(()=>globalThis.loginEffect===true,null,{timeout:5000});
+  assert.deepEqual(rankRequests,[]);
+  await signedOut.close();
   const context=await browser.newContext({viewport:{width:1230,height:850},hasTouch:true,reducedMotion:'reduce'});
   const page=await context.newPage();
   page.setDefaultTimeout(8000);
   const errors=[];
   page.on('pageerror',err=>errors.push(err.message));
+  const config=JSON.parse(await readFile(join(project,'devvit.json'),'utf8'));
+  const entries=config.post.entrypoints;
+  const previewPage=await context.newPage();
+  previewPage.on('pageerror',err=>errors.push(err.message));
+  await previewPage.goto(origin+'/'+entries.default.entry);
+  const openGame=previewPage.getByRole('button',{name:'Open game'});
+  await openGame.waitFor();
+  await previewPage.evaluate(()=>document.fonts.ready);
+  for (const viewport of [{width:760,height:320},{width:320,height:320},{width:280,height:200}]) {
+    await previewPage.setViewportSize(viewport);
+    assert.ok(await openGame.evaluate(button=>{
+      const {scrollWidth,scrollHeight}=document.documentElement;
+      const bounds=button.getBoundingClientRect();
+      return scrollWidth<=innerWidth && scrollHeight<=innerHeight && bounds.bottom<=innerHeight;
+    }),'Inline post and launch button must fit without scrolling at '+JSON.stringify(viewport));
+  }
+  // Supply the entrypoints normally injected by Reddit. A real click must emit
+  // the SDK's expanded-mode message for this app's full game.
+  const gameUrl=origin+'/'+entries.game.entry;
+  await previewPage.evaluate(url=>{
+    window.devvit={entrypoints:{game:url}};
+    window.addEventListener('message',event=>{
+      if(event.data?.immersiveMode)document.body.dataset.opened=event.data.immersiveMode.entryUrl;
+    });
+  },gameUrl);
+  await openGame.click();
+  await previewPage.waitForFunction(url=>document.body.dataset.opened===url,gameUrl);
+  await previewPage.close();
   const portrait={width:390,height:844};
   async function shot(name,view=page){
     if(!screenshotDir)return;

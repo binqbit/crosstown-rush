@@ -352,6 +352,22 @@ async function navigate() {
   finally{if(token===revision)loading=false}
 }
 
+async function signIn() {
+  if (!today?.open || today.authenticated) return
+  if (globalThis.devvit?.context?.postId) {
+    try {
+      const {showLoginPrompt}=await import('@devvit/web/client')
+      showLoginPrompt()
+      return
+    } catch { /* Older Reddit clients can use the account menu. */ }
+  }
+  const description=content.querySelector('#ranked-description')
+  if(description){
+    description.textContent='Open this post in Reddit and sign in from the account menu to play ranked.'
+    announcer.textContent=description.textContent
+  }
+}
+
 async function startRanked() {
   if(busy||!today?.authenticated||!today.open)return
   const token=revision,day=today.day
@@ -472,6 +488,7 @@ async function publish() {
 function handle(el,event){
   if(!el||busy||loading)return
   const cmd=el.dataset.do
+  if(cmd==='sign-in')return void signIn()
   if(cmd==='start')return void startRanked()
   if(cmd==='retry')return void navigate()
   if(!run)return

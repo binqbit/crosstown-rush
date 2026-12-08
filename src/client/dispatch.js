@@ -33,10 +33,13 @@ function dailyTicket(today, featured) {
     title:'Dispatch offline', message:'Reconnect to open today’s city.',
     actions:btn('retry','Reconnect',style,'reset')
   }
-  if (!today.open || !today.authenticated) return {
-    title:today.open?'Today’s ranked shift':'Daily shift unavailable',
-    message:today.open?'Sign in on Reddit to play for a place in today’s standings.':'Explore a previous city while today’s shift is unavailable.',
+  if (!today.open) return {
+    title:'Daily shift unavailable', message:'Explore a previous city while today’s shift is unavailable.',
     actions:link('#archive','Explore the archive',style,'archive')
+  }
+  if (!today.authenticated) return {
+    title:'Today’s ranked shift', message:'Sign in to save your shift and compete in today’s standings.',
+    actions:btn('sign-in','Sign in with Reddit',style,'arrow')
   }
   const ranked = today.attempt
   if (ranked?.terminal) return {
@@ -74,7 +77,7 @@ function rankedTicket(today, featured) {
     (today.open&&today.difficulty?' <span>· '+esc(difficultyName(today.difficulty))+'</span>':'')+'</p>' : ''
   return '<section class="'+(featured?'dispatch-job is-ranked':'dispatch-stub')+'" aria-labelledby="ranked-title">'+
     (featured?'':dateStamp(today?.day))+'<div class="dispatch-ticket-copy">'+date+'<h2 id="ranked-title">'+ticket.title+'</h2>'+
-    '<p>'+esc(ticket.message)+'</p></div><div class="dispatch-rank-actions">'+ticket.actions+'</div></section>'
+    '<p id="ranked-description">'+esc(ticket.message)+'</p></div><div class="dispatch-rank-actions">'+ticket.actions+'</div></section>'
 }
 
 export function home(today,notice) {
