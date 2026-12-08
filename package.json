@@ -34,7 +34,8 @@
   "overrides": {
     "@devvit/cli": {
       "isomorphic-git": "1.44.19",
-      "inquirer": "9.3.8"
+      "inquirer": "9.3.8",
+      "ws": "8.23.1"
     }
   }
 }
